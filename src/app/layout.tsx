@@ -14,34 +14,17 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-body", display: "swa
 const lexend = Lexend({ subsets: ["latin"], variable: "--font-headline", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
-  title: {
-    default: siteConfig.name,
-    template: `%s | ${siteConfig.name}`,
-  },
-  description: siteConfig.description,
-  applicationName: siteConfig.name,
-
-  // Private by default; see NEXT_PUBLIC_ALLOW_INDEXING in lib/site.ts.
-  robots: siteConfig.allowIndexing
-    ? { index: true, follow: true }
-    : { index: false, follow: false },
-
+  title: "MyHealthApp — AI Health Companion",
+  description: "AI-powered symptom triage, habit tracking, and wellness guidance for Indian users.",
   openGraph: {
+    title: "MyHealthApp — AI Health Companion",
+    description: "AI-powered symptom triage, habit tracking, and wellness guidance for Indian users.",
+    url: "https://my-health-app-drab.vercel.app/",
+    siteName: "MyHealthApp",
+    images: [{ url: "https://my-health-app-drab.vercel.app/og-image.png", width: 1200, height: 630 }],
+    locale: "en_IN",
     type: "website",
-    siteName: siteConfig.name,
-    title: siteConfig.name,
-    description: siteConfig.description,
-    url: "/",
   },
-  twitter: {
-    card: "summary",
-    title: siteConfig.name,
-    description: siteConfig.description,
-  },
-
-  // Stop iOS Safari from turning lab values such as "250000" into phone-number links.
-  formatDetection: { telephone: false, email: false, address: false },
 };
 
 export const viewport: Viewport = {
