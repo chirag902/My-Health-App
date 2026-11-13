@@ -29,6 +29,7 @@ import { getDiagnosisAction } from "@/app/actions";
 import { cn } from "@/lib/utils";
 import type { AiDiagnosisInput } from "@/lib/types";
 import DiagnosisResults from "./diagnosis-results";
+import { useOnlineStatus } from "@/hooks/use-online-status";
 import {
   detectCrisis,
   diagnosisToText,
@@ -252,6 +253,15 @@ export default function SymptomChecker() {
   const endRef = useRef<HTMLDivElement>(null);
   const requestId = useRef(0);
 
+  const online = useOnlineStatus();
+const [slow, setSlow] = useState(false);
+
+useEffect(() => {
+  if (!isLoading) { setSlow(false); return; }
+  const t = setTimeout(() => setSlow(true), 12_000);
+  return () => clearTimeout(t);
+}, [isLoading]);
+
   /* profile + preferences: load once */
   useEffect(() => {
     try {
@@ -318,6 +328,11 @@ export default function SymptomChecker() {
     e.preventDefault();
     const text = input.trim();
     if (!text || isLoading || !chatMode) return;
+
+    if (!online) {
+      setError("You're offline. Reconnect, then press send again.");
+      return;
+    }
 
     const found = detectCrisis(text);
     if (found) setCrisis((prev) => (prev === "mental" ? prev : found));
@@ -527,23 +542,26 @@ export default function SymptomChecker() {
         </div>
       )}
 
-      {isLoading && (
-        <div className="flex items-start gap-3">
-          <Avatar className="h-8 w-8">
-            <AvatarFallback className="bg-primary/80">
-              <Bot className="h-5 w-5 text-primary-foreground" />
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex items-center gap-2 rounded-2xl rounded-bl-none bg-muted p-3">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <p className="text-sm text-muted-foreground">Analysing and checking sources...</p>
-          </div>
-        </div>
-      )}
-      <div ref={endRef} />
+{isLoading && (
+  <div className="flex items-start gap-3">
+    <Avatar className="h-8 w-8">
+      <AvatarFallback className="bg-primary/80">
+        <Bot className="h-5 w-5 text-primary-foreground" />
+      </AvatarFallback>
+    </Avatar>
+    <div className="flex items-center gap-2 rounded-2xl rounded-bl-none bg-muted p-3">
+      <Loader2 className="h-4 w-4 animate-spin" />
+      <p className="text-sm text-muted-foreground">
+        {slow
+          ? "Still working. This is taking longer than usual..."
+          : "Analysing and checking sources..."}
+      </p>
     </div>
-  );
-
+  </div>
+)}
+<div ref={endRef} />
+</div>
+);
   return (
     <div className="mx-auto flex h-[calc(100dvh-8rem)] min-h-[32rem] max-w-4xl flex-col rounded-xl border bg-card shadow-lg">
       <div className="flex items-center justify-between border-b p-4">
@@ -600,7 +618,7 @@ export default function SymptomChecker() {
               maxLength={2000}
               aria-label="Your message"
             />
-            <Button type="submit" size="icon" disabled={isLoading || !input.trim()} aria-label="Send message">
+            <Button type="submit" size="icon" disabled={isLoading || !input.trim() || !online} aria-label="Send message">
               {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
             </Button>
           </form>

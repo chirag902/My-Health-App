@@ -15,6 +15,20 @@ const MODELS = {
   vision: env("GROQ_VISION_MODEL", "qwen/qwen3.8-27b"), // ⚠️ VERIFY this id exists
 } as const;
 
+const BREAKER = { failures: 0, openUntil: 0 };
+const BREAKER_THRESHOLD = 3;
+const BREAKER_COOLDOWN_MS = 60_000;
+
+const groundedOpen = () => Date.now() < BREAKER.openUntil;
+
+function recordGrounded(ok: boolean): void {
+  if (ok) { BREAKER.failures = 0; return; }
+  if (++BREAKER.failures >= BREAKER_THRESHOLD) {
+    BREAKER.openUntil = Date.now() + BREAKER_COOLDOWN_MS;
+    BREAKER.failures = 0;
+  }
+}
+
 /** Web-search-enabled system. Falls back to MODELS.diagnosis on any failure. */
 const GROUNDED_MODEL = env("GROQ_GROUNDED_MODEL", "groq/compound-mini");
 const GROUNDED_BUDGET_MS = 28_000;
@@ -286,10 +300,9 @@ export async function generateJsonAIResponse<S extends z.ZodType>(
   const hardDeadline = Math.min(opts.deadlineAt ?? Infinity, Date.now() + cfg.timeoutMs);
 
   const plan = [
-    ...(opts.grounded ? [{ grounded: true, model: GROUNDED_MODEL }] : []),
+    ...(opts.grounded && !groundedOpen() ? [{ grounded: true, model: GROUNDED_MODEL }] : []),
     { grounded: false, model: MODELS[service] },
   ];
-
   let last: ActionError = fail("The AI service is temporarily unavailable. Please try again.", "unavailable");
 
   for (let i = 0; i < plan.length; i++) {
@@ -310,6 +323,7 @@ export async function generateJsonAIResponse<S extends z.ZodType>(
         { role: "user", content: grounded ? prompt + GROUNDING_HINT : prompt },
       ],
     });
+    if (grounded) recordGrounded(out.success);
     if (out.success) return out;
     last = out;
     if (out.code === "not_configured") break;

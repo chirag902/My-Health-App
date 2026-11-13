@@ -46,35 +46,35 @@ import type { AnalyzeDocumentOutput } from "@/lib/types";
    Every colour pair below measures at least 8:1 in both light and dark mode.
    ============================================================ */
 
-const FLAG_STYLES: Record<
-  FlagKind,
-  { label: string; hint: string; className: string; Icon: LucideIcon }
-> = {
-  high: {
-    label: "High",
-    hint: "above the reference range",
-    className: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
-    Icon: ArrowUp,
-  },
-  low: {
-    label: "Low",
-    hint: "below the reference range",
-    className: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200",
-    Icon: ArrowDown,
-  },
-  normal: {
-    label: "Normal",
-    hint: "within the reference range",
-    className: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-    Icon: Check,
-  },
-  unknown: {
-    label: "Not compared",
-    hint: "no reference range was available to compare with",
-    className: "bg-muted text-foreground",
-    Icon: Minus,
-  },
-};
+   const FLAG_STYLES: Record<
+   FlagKind,
+   { label: string; hint: string; className: string; Icon: LucideIcon }
+ > = {
+   high: {
+     label: "High",
+     hint: "above the reference range",
+     className: "bg-destructive/15 text-destructive dark:bg-destructive/20 dark:text-destructive",
+     Icon: ArrowUp,
+   },
+   low: {
+     label: "Low",
+     hint: "below the reference range",
+     className: "bg-info/15 text-info dark:bg-info/20 dark:text-info",
+     Icon: ArrowDown,
+   },
+   normal: {
+     label: "Normal",
+     hint: "within the reference range",
+     className: "bg-success/15 text-success dark:bg-success/20 dark:text-success",
+     Icon: Check,
+   },
+   unknown: {
+     label: "Not compared",
+     hint: "no reference range was available to compare with",
+     className: "bg-muted text-foreground",
+     Icon: Minus,
+   },
+ };
 
 function FlagBadge({ kind }: { kind: FlagKind }) {
   const { label, hint, className, Icon } = FLAG_STYLES[kind];
@@ -174,23 +174,22 @@ export default function DocumentAnalysisResults({ result }: DocumentAnalysisResu
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span>{pluralize(stats.total, "value")} extracted</span>
+  <div className="flex flex-wrap items-center justify-between gap-3">
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <span>{pluralize(stats.total, "value")} extracted</span>
 
-                {stats.high > 0 ? (
-                  <span className="font-semibold text-red-900 dark:text-red-200">
-                    {stats.high} above range
-                  </span>
-                ) : null}
+      {stats.high > 0 ? (
+        <span className="font-semibold text-destructive">
+          {stats.high} above range
+        </span>
+      ) : null}
 
-                {stats.low > 0 ? (
-                  <span className="font-semibold text-blue-900 dark:text-blue-200">
-                    {stats.low} below range
-                  </span>
-                ) : null}
-              </p>
-
+      {stats.low > 0 ? (
+        <span className="font-semibold text-info">
+          {stats.low} below range
+        </span>
+      ) : null}
+    </p>
               {canFilter ? (
                 <Button
                   variant={flaggedOnly ? "secondary" : "outline"}

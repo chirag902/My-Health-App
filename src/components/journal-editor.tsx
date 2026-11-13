@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useDraft, clearDraft } from "@/hooks/use-draft";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   addDoc, collection, deleteDoc, doc, getDocs, limit, orderBy, query, startAfter, updateDoc,
   type Query, type DocumentData,
@@ -14,11 +16,15 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/hooks/use-toast";
 
 import { useFirestore, useUser, useCollection } from "@/firebase";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { describeFirebaseError } from "@/lib/firebase-user-error";
+import {useRequireAuth } from "@/hooks/use-require-auth";
 
 interface JournalEntry {
   id: string;
@@ -33,30 +39,66 @@ const MAX_ENTRY_LENGTH = 5000;
 const PAGE_SIZE = 20;
 const FULL_SEARCH_PAGE_CAP = 25; // hard cap: 25 pages * 20 = 500 entries max per full-history search
 
+const DRAFT_KEY = "mha.journalDraft.new";
+
 export default function JournalEditor() {
   const [entry, setEntry] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
+  // IDs temporarily hidden while their deletion is being processed.
+const [optimisticallyDeletedIds, setOptimisticallyDeletedIds] = useState<Set<string>>(
+  () => new Set()
+);
 
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
 
+  // Automatically save drafts for new journal entries only.
+useDraft(DRAFT_KEY, entry, setEntry, !editingEntryId);
+
   const [searchQuery, setSearchQuery] = useState("");
+  // Wait 300ms after the user stops typing before filtering.
+const q = useDebouncedValue(searchQuery, 300);
   const [olderEntries, setOlderEntries] = useState<JournalEntry[]>([]);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [isSearchingFullHistory, setIsSearchingFullHistory] = useState(false);
 
+  
+
   const { toast } = useToast();
   const db = useFirestore();
   const { user } = useUser();
 
-  const journalQuery = useMemo<Query<JournalEntry, DocumentData> | null>(() => {
-    if (!db || !user) return null;
-    const journalCollection = collection(db, "users", user.uid, "journal") as Query<JournalEntry, DocumentData>;
-    return query(journalCollection, orderBy("date", "desc"), limit(PAGE_SIZE));
-  }, [db, user]);
+  const [retryKey, setRetryKey] = useState(0);
+
+  // Keep unfinished journal drafts separate for each signed-in user.
+const draftKey = user
+? `journal-draft:${user.uid}`
+: "journal-draft:anonymous";
+
+// Restore and automatically save the unfinished journal entry.
+useDraft(draftKey, entry, setEntry, Boolean(user));
+
+const journalQuery = useMemo<Query<JournalEntry, DocumentData> | null>(() => {
+  void retryKey;
+
+  if (!db || !user) return null;
+
+  const journalCollection = collection(
+    db,
+    "users",
+    user.uid,
+    "journal"
+  ) as Query<JournalEntry, DocumentData>;
+
+  return query(
+    journalCollection,
+    orderBy("date", "desc"),
+    limit(PAGE_SIZE)
+  );
+}, [db, user, retryKey]);
 
   // Defensive cast — this hook's exact return shape (incl. whether it
   // exposes `error`) wasn't confirmed. If it doesn't, `error` stays
@@ -67,13 +109,23 @@ export default function JournalEditor() {
     error?: { code?: string; message?: string } | null;
   };
 
-  const combinedEntries = useMemo(() => [...(entries ?? []), ...olderEntries], [entries, olderEntries]);
+  const combinedEntries = useMemo(
+    () =>
+      [...(entries ?? []), ...olderEntries].filter(
+        (entry) => !optimisticallyDeletedIds.has(entry.id)
+      ),
+    [entries, olderEntries, optimisticallyDeletedIds]
+  );
 
   const filteredEntries = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return combinedEntries;
-    return combinedEntries.filter((e) => e.content.toLowerCase().includes(q));
-  }, [combinedEntries, searchQuery]);
+    const normalizedQuery = q.trim().toLowerCase();
+  
+    if (!normalizedQuery) return combinedEntries;
+  
+    return combinedEntries.filter((e) =>
+      e.content.toLowerCase().includes(normalizedQuery)
+    );
+  }, [combinedEntries, q]);
 
   useEffect(() => {
     if (!loading && entries && entries.length < PAGE_SIZE) setHasMore(false);
@@ -95,7 +147,7 @@ export default function JournalEditor() {
     } catch (err: unknown) {
       const firebaseError = err as { code?: string; message?: string };
       console.error("Failed to load older journal entries:", { code: firebaseError.code ?? "unknown", message: firebaseError.message ?? "Unknown error" });
-      toast({ variant: "destructive", title: "Couldn't load more entries", description: "Please try again." });
+      toast({ variant: "destructive", ...describeFirebaseError(firebaseError.code) });
     } finally {
       setIsLoadingMore(false);
     }
@@ -160,8 +212,15 @@ export default function JournalEditor() {
 
     try {
       await addDoc(journalCollection, data);
+    
+      // Clear the local draft only after Firestore confirms the save.
+      clearDraft(DRAFT_KEY);
       setEntry("");
-      toast({ title: "Entry saved", description: "Your journal entry has been securely saved." });
+    
+      toast({
+        title: "Entry saved",
+        description: "Your journal entry has been securely saved.",
+      });
     } catch (err: unknown) {
       const firebaseError = err as { code?: string; message?: string };
       console.error("Failed to save journal entry:", { code: firebaseError.code ?? "unknown", message: firebaseError.message ?? "Unknown error" });
@@ -228,28 +287,65 @@ export default function JournalEditor() {
 
   const handleDelete = async (entryId: string) => {
     if (!user || !db || deletingEntryId) return;
-
+  
     const target = combinedEntries.find((e) => e.id === entryId);
-    const preview = target ? target.content.slice(0, 60) + (target.content.length > 60 ? "..." : "") : "this entry";
-    const confirmed = window.confirm(`Delete this journal entry? This cannot be undone.\n\n"${preview}"`);
-    if (!confirmed) return;
-
+    const preview = target
+      ? target.content.slice(0, 60) + (target.content.length > 60 ? "..." : "")
+      : "this entry";
+  
+    
+  
     const entryDoc = doc(db, "users", user.uid, "journal", entryId);
+  
     setDeletingEntryId(entryId);
-
+  
+    // Optimistically hide the entry immediately.
+    setOptimisticallyDeletedIds((prev) => {
+      const next = new Set(prev);
+      next.add(entryId);
+      return next;
+    });
+  
     try {
       await deleteDoc(entryDoc);
+  
+      // Remove it from the locally managed paginated entries as well.
       setOlderEntries((prev) => prev.filter((e) => e.id !== entryId));
-      toast({ title: "Entry deleted", description: "Your journal entry has been removed." });
+  
+      toast({
+        title: "Entry deleted",
+        description: "Your journal entry has been removed.",
+      });
     } catch (err: unknown) {
       const firebaseError = err as { code?: string; message?: string };
-      console.error("Failed to delete journal entry:", { code: firebaseError.code ?? "unknown", message: firebaseError.message ?? "Unknown error" });
-
+  
+      console.error("Failed to delete journal entry:", {
+        code: firebaseError.code ?? "unknown",
+        message: firebaseError.message ?? "Unknown error",
+      });
+  
+      // Roll back optimistic hiding if Firestore deletion fails.
+      setOptimisticallyDeletedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(entryId);
+        return next;
+      });
+  
       if (firebaseError.code === "permission-denied") {
-        errorEmitter.emit("permission-error", new FirestorePermissionError({ path: entryDoc.path, operation: "delete" }));
+        errorEmitter.emit(
+          "permission-error",
+          new FirestorePermissionError({
+            path: entryDoc.path,
+            operation: "delete",
+          })
+        );
       }
-
-      toast({ variant: "destructive", title: "Unable to delete entry", description: "Your journal entry could not be deleted. Please try again." });
+  
+      toast({
+        variant: "destructive",
+        title: "Unable to delete entry",
+        description: "Your journal entry could not be deleted. Please try again.",
+      });
     } finally {
       setDeletingEntryId(null);
     }
@@ -311,15 +407,27 @@ export default function JournalEditor() {
           {!user ? (
             <div className="py-8 text-center text-sm text-muted-foreground">Please sign in to view your journal.</div>
           ) : error ? (
-            <div className="py-8 text-center">
-              <p className="font-medium text-destructive">Couldn't load your journal</p>
-              <p className="mt-1 text-sm text-muted-foreground">{error.message ?? "Please refresh and try again."}</p>
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <p className="font-medium text-destructive">
+                Couldn't load your journal
+              </p>
+          
+              <p className="text-sm text-muted-foreground">
+                {error.message ?? "Please refresh and try again."}
+              </p>
+          
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setRetryKey((k) => k + 1)}
+              >
+                Retry
+              </Button>
             </div>
-          ) : loading ? (
-            <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading your journal...
-            </div>
-          ) : combinedEntries.length === 0 ? (
+         ) : loading ? (
+          <ListSkeleton rows={4} />
+        ) : combinedEntries.length === 0 ? (
             <div className="py-8 text-center">
               <BookCheck className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
               <p className="font-medium">No journal entries yet</p>
@@ -387,16 +495,28 @@ export default function JournalEditor() {
                             >
                               <Pencil className="h-4 w-4" />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => void handleDelete(journalEntry.id)}
-                              disabled={isDeleting || isSaving || Boolean(editingEntryId)}
-                              aria-label="Delete journal entry"
-                              title="Delete journal entry"
-                            >
-                              {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 text-destructive" />}
-                            </Button>
+                            <ConfirmDialog
+  trigger={
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      disabled={isDeleting || isSaving || Boolean(editingEntryId)}
+      aria-label="Delete journal entry"
+      title="Delete journal entry"
+    >
+      {isDeleting ? (
+        <Loader2 className="h-4 w-4 animate-spin" />
+      ) : (
+        <Trash2 className="h-4 w-4 text-destructive" />
+      )}
+    </Button>
+  }
+  title="Delete this journal entry?"
+  description="This action cannot be undone. Your journal entry will be permanently deleted."
+  confirmLabel="Delete entry"
+  onConfirm={() => handleDelete(journalEntry.id)}
+/>
                           </div>
                         </div>
                       )}
@@ -405,7 +525,7 @@ export default function JournalEditor() {
                 })}
               </div>
 
-              {!searchQuery && hasMore && (
+              {!q.trim() && hasMore && (
                 <div className="mt-4 flex justify-center">
                   <Button variant="outline" size="sm" onClick={() => void handleLoadMore()} disabled={isLoadingMore}>
                     {isLoadingMore ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading...</>) : (<><ChevronDown className="mr-2 h-4 w-4" />Load older entries</>)}
@@ -413,9 +533,9 @@ export default function JournalEditor() {
                 </div>
               )}
 
-              {searchQuery && hasMore && (
+                  {q.trim() && hasMore && (
                 <div className="mt-4 text-center text-xs text-muted-foreground">
-                  Searching your {combinedEntries.length} most recent entries.{" "}
+                 Searching your {combinedEntries.length} most recent entries for "{q}".{" "}
                   <button type="button" className="underline" onClick={() => void handleSearchFullHistory()} disabled={isSearchingFullHistory}>
                     {isSearchingFullHistory ? "Searching..." : "Search full history"}
                   </button>

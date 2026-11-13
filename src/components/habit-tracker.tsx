@@ -15,6 +15,8 @@ import {
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -24,6 +26,10 @@ import { cn } from "@/lib/utils";
 import { useFirestore, useUser } from "@/firebase";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
+import { describeFirebaseError } from "@/lib/firebase-user-error";
+import {useRequireAuth } from "@/hooks/use-require-auth";
+
+
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -264,6 +270,8 @@ export default function HabitTracker() {
 
   const [firestoreHabits, setFirestoreHabits] = useState<FirestoreHabit[]>([]);
   const [isLoadingHabits, setIsLoadingHabits] = useState(true);
+  const [retryKey, setRetryKey] = useState(0);
+const [loadFailed, setLoadFailed] = useState(false);
   const [savingHabitId, setSavingHabitId] = useState<string | null>(null);
   const [deletingHabitId, setDeletingHabitId] = useState<string | null>(null);
   const [isAddingHabit, setIsAddingHabit] = useState(false);
@@ -279,7 +287,10 @@ export default function HabitTracker() {
     return () => clearInterval(interval);
   }, []);
 
-  const last7Days = useMemo(() => getLastSevenDays(), [todayKey]);
+  const last7Days = useMemo(() => {
+    void todayKey;
+    return getLastSevenDays();
+  }, [todayKey]);
 
   /* ---------------------------------------------------------------------- */
   /* Live Firestore sync — onSnapshot replaces one-time getDocs.             */
@@ -294,7 +305,9 @@ export default function HabitTracker() {
       return;
     }
 
-    setIsLoadingHabits(true);
+    
+    setLoadFailed(false);
+setIsLoadingHabits(true);
     const habitsQuery = query(collection(db, "users", user.uid, HABITS_COLLECTION), orderBy("order", "asc"));
 
     const unsubscribe = onSnapshot(
@@ -326,11 +339,15 @@ export default function HabitTracker() {
         }
 
         setFirestoreHabits(loadedHabits);
-        setIsLoadingHabits(false);
+        
       },
       (error: unknown) => {
         
         const firebaseError = error as { code?: string; message?: string };
+
+        setLoadFailed(true);
+        
+        setIsLoadingHabits(false);
         if (firebaseError.code === "permission-denied") {
           errorEmitter.emit(
             "permission-error",
@@ -338,13 +355,13 @@ export default function HabitTracker() {
           );
         }
         console.error("Failed to load habits:", { code: firebaseError.code ?? "unknown", message: firebaseError.message ?? "Unknown error" });
-        toast({ variant: "destructive", title: "Couldn't load habit progress", description: "Live sync is unavailable right now." });
+        toast({ variant: "destructive", ...describeFirebaseError(firebaseError.code) });
         setIsLoadingHabits(false);
       }
     );
 
     return () => unsubscribe();
-  }, [db, user, toast]);
+  }, [db, user, toast, retryKey]);
 
   const normalizedHabits = useMemo<Habit[]>(() => {
     return firestoreHabits.map((habit) => ({
@@ -430,8 +447,7 @@ export default function HabitTracker() {
   const handleDeleteHabit = useCallback(
     async (habitId: string, habitName: string) => {
       if (!user || !db) return;
-      if (!window.confirm(`Delete "${habitName}"? This removes its full history.`)) return;
-
+     
       setDeletingHabitId(habitId);
       try {
         await deleteDoc(doc(db, "users", user.uid, HABITS_COLLECTION, habitId));
@@ -472,11 +488,8 @@ export default function HabitTracker() {
         <WeekdayIndicator habits={normalizedHabits} last7Days={last7Days} />
 
         {isLoadingHabits ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Loading your habits...
-          </div>
-        ) : (
+  <ListSkeleton rows={4} />
+) : (
          
 <div className="grid gap-6 lg:grid-cols-2">
             {normalizedHabits.map((habit) => {
@@ -500,9 +513,28 @@ export default function HabitTracker() {
       <Flame className="h-5 w-5" aria-hidden="true" />
       <span>{streak} day{streak === 1 ? "" : "s"}</span>
     </div>
-    <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => void handleDeleteHabit(habit.id, habit.name)} disabled={isDeleting} aria-label={`Delete ${habit.name}`}>
-      {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+    <ConfirmDialog
+  trigger={
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="h-7 w-7 text-muted-foreground hover:text-destructive"
+      disabled={isDeleting}
+      aria-label={`Delete ${habit.name}`}
+    >
+      {isDeleting ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <Trash2 className="h-3.5 w-3.5" />
+      )}
     </Button>
+  }
+  title={`Delete "${habit.name}"?`}
+  description="This permanently removes this habit and its entire completion history. This action cannot be undone."
+  confirmLabel="Delete habit"
+  onConfirm={() => handleDeleteHabit(habit.id, habit.name)}
+/>
   </div>
 </CardHeader>
 
@@ -548,7 +580,29 @@ export default function HabitTracker() {
           </div>
         )}
 
-        {!isLoadingHabits && <AddHabitForm onAdd={(name, icon) => void handleAddHabit(name, icon)} isSubmitting={isAddingHabit} />}
+{loadFailed && (
+  <div className="flex flex-col items-center gap-3 py-4 text-center">
+    <p className="text-sm text-muted-foreground">
+      Couldn't load your habits. Please try again.
+    </p>
+
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => setRetryKey((k) => k + 1)}
+    >
+      Retry
+    </Button>
+  </div>
+)}
+
+{!isLoadingHabits && !loadFailed && (
+  <AddHabitForm
+    onAdd={(name, icon) => void handleAddHabit(name, icon)}
+    isSubmitting={isAddingHabit}
+  />
+)}
       </div>
     </TooltipProvider>
   );

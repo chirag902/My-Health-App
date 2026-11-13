@@ -13,6 +13,7 @@ import {
 
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { logger } from "@/lib/logger";
+import { getClientIp, rateLimit } from "@/lib/rate-limit";
 
 import {
   Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle,
@@ -23,6 +24,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { requestPasswordResetAction } from "@/app/actions";
+import {useRequireAuth } from "@/hooks/use-require-auth";
+
 
 const MAX_DISPLAY_NAME_LENGTH = 100;
 const DELETE_CONFIRM_TEXT = "DELETE";
@@ -152,9 +156,24 @@ export default function AccountPage() {
     }
   }, [displayName, isUpdatingProfile, toast, user]);
 
+  
+
   const handleChangePassword = useCallback(async () => {
     if (!user || !auth || !user.email || isSendingPasswordReset) return;
     setIsSendingPasswordReset(true);
+    // account-page.tsx — handleChangePassword, add before sendPasswordResetEmail call
+// Check the server-side IP rate limit before sending the reset email.
+const rateLimitResult = await requestPasswordResetAction(user.email.trim());
+
+if (!rateLimitResult.success) {
+  toast({
+    variant: "destructive",
+    title: "Password reset unavailable",
+    description: rateLimitResult.error,
+  });
+  return;
+}
+await sendPasswordResetEmail(auth, user.email);
     try {
       await sendPasswordResetEmail(auth, user.email);
       toast({ title: "Check your email", description: "We've sent a password reset link to your email address." });
@@ -193,17 +212,19 @@ export default function AccountPage() {
 const attemptDelete = useCallback(async () => {
   if (!user || !db) return;
 
-  // Client-only state tied to this browser, not Firestore. Cleared first,
-  // before any network call, so it's gone even if deletion fails downstream
-  // and the user retries — no partial-cleanup state to reconcile.
+  // Client-only state tied to this browser, not Firestore.
+  // Cleared first, before any network call.
   try {
     localStorage.removeItem("mha.feedbackConsent.v1");
     localStorage.removeItem("motivation_history_v1");
-    localStorage.removeItem("mha.feedbackConsent.v1");
-localStorage.removeItem("motivation_history_v1");
-localStorage.removeItem("mha.recentCheckins.v1");
-localStorage.removeItem("mha.historyConsent.v1");
-// mha.lang.v1 intentionally kept — not health data, no consent was required to set it
+    localStorage.removeItem("mha.recentCheckins.v1");
+    localStorage.removeItem("mha.historyConsent.v1");
+
+    // Clear unfinished new journal entry draft.
+    sessionStorage.removeItem("mha.journalDraft.new");
+
+    // mha.lang.v1 intentionally kept — not health data,
+    // no consent was required to set it.
   } catch {
     /* storage blocked (private mode, disabled storage): non-fatal, continue */
   }
@@ -214,7 +235,11 @@ localStorage.removeItem("mha.historyConsent.v1");
 
   await deleteUser(user);
 
-  toast({ title: "Account deleted", description: "Your account and data have been removed." });
+  toast({
+    title: "Account deleted",
+    description: "Your account and data have been removed.",
+  });
+
   router.push("/login");
 }, [db, router, toast, user]);
 

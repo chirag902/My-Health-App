@@ -6,7 +6,7 @@
 [![CI](https://github.com/chirag902/My-Health-App/actions/workflows/ci.yml/badge.svg)](https://github.com/chirag902/My-Health-App/actions/workflows/ci.yml)
 
 
-![My Health App screenshot](docs/My-Health-App.png)
+![My Health App screenshot](docs/MyHealthApp.png)
 
 
 [Live Link: https://my-health-app-drab.vercel.app/]

@@ -109,14 +109,30 @@ const SidebarProvider = React.forwardRef<
     // Adds a keyboard shortcut to toggle the sidebar.
     React.useEffect(() => {
       const handleKeyDown = (event: KeyboardEvent) => {
+        const target = event.target;
+      
+        const isTypingTarget =
+          target instanceof HTMLElement &&
+          (
+            target.isContentEditable ||
+            Boolean(
+              target.closest(
+                "input, textarea, select, [contenteditable='true'], [role='textbox']"
+              )
+            )
+          );
+      
         if (
-          event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
+          !isTypingTarget &&
+          !event.defaultPrevented &&
+          !event.altKey &&
+          event.key.toLowerCase() === SIDEBAR_KEYBOARD_SHORTCUT &&
           (event.metaKey || event.ctrlKey)
         ) {
-          event.preventDefault()
-          toggleSidebar()
+          event.preventDefault();
+          toggleSidebar();
         }
-      }
+      };
 
       window.addEventListener("keydown", handleKeyDown)
       return () => window.removeEventListener("keydown", handleKeyDown)
@@ -145,7 +161,7 @@ const SidebarProvider = React.forwardRef<
 
     return (
       <SidebarContext.Provider value={contextValue}>
-        <TooltipProvider delayDuration={0}>
+        <TooltipProvider delayDuration={200}>
           <div
             style={
               {

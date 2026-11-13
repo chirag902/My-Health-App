@@ -170,7 +170,7 @@ export async function extractTextFromFile(dataUri: string): Promise<string> {
     throw new UserFacingError("Document is too large. Please upload a smaller file.");
   }
 
-  const started = Date.now();
+
   const { mime, buffer } = parseDataUri(dataUri);
 
   let text: string;
@@ -191,9 +191,7 @@ export async function extractTextFromFile(dataUri: string): Promise<string> {
     throw new UserFacingError("Unsupported document type.");
   }
 
-  console.log(
-    `[ocr] ${mime} -> ${text.length} chars in ${Date.now() - started}ms`
-  );
+  
 
   return cleanOCRText(text);
 }

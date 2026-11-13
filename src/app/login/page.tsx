@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useAuth, useUser } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { getAuthErrorMessage, isPopupBlocked, isUserCancelledPopup } from "@/lib/auth-errors";
+import { safeNext } from "@/lib/safe-redirect";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,8 +18,9 @@ import { Label } from "@/components/ui/label";
 
 const googleProvider = new GoogleAuthProvider();
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const auth = useAuth();
   const { user, loading: authLoading } = useUser();
@@ -29,9 +31,11 @@ export default function LoginPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isGoogleLoggingIn, setIsGoogleLoggingIn] = useState(false);
 
+  const nextPath = safeNext(searchParams.get("next"));
+
   useEffect(() => {
-    if (!authLoading && user) router.replace("/diagnosis");
-  }, [authLoading, user, router]);
+    if (!authLoading && user) router.replace(nextPath);
+  }, [authLoading, user, router, nextPath]);
 
   const handleLogin = useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
@@ -91,9 +95,9 @@ export default function LoginPage() {
       </main>
     );
   }
-  
+
   const isSubmitting = isLoggingIn || isGoogleLoggingIn;
-  
+
   return (
     <main className="flex min-h-screen w-full items-center justify-center px-4 py-12">
       <Card className="w-full max-w-sm">
@@ -101,15 +105,21 @@ export default function LoginPage() {
           <CardTitle className="text-2xl">Login</CardTitle>
           <CardDescription>Enter your email below to login to your account.</CardDescription>
         </CardHeader>
-  
+
         <CardContent>
+          {searchParams.get("reason") === "expired" && (
+            <p role="status" className="mb-3 text-sm text-muted-foreground">
+              Your session expired. Please sign in again.
+            </p>
+          )}
+
           <form onSubmit={handleLogin} noValidate>
             <div className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" name="email" type="email" inputMode="email" autoComplete="email" placeholder="m@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={isSubmitting} autoFocus />
               </div>
-  
+
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="password">Password</Label>
@@ -122,17 +132,17 @@ export default function LoginPage() {
                   </Button>
                 </div>
               </div>
-  
+
               <Button type="submit" className="w-full" disabled={isSubmitting || !email.trim() || !password}>
                 {isLoggingIn ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />Logging in...</>) : "Login"}
               </Button>
-  
+
               <Button variant="outline" type="button" className="w-full" onClick={handleGoogleLogin} disabled={isSubmitting}>
                 {isGoogleLoggingIn ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />Connecting...</>) : "Login with Google"}
               </Button>
             </div>
           </form>
-  
+
           <div className="mt-4 text-center text-sm">
             Don&apos;t have an account?{" "}
             <Link href="/signup" className="font-medium underline underline-offset-4 hover:no-underline">Sign up</Link>
@@ -140,5 +150,19 @@ export default function LoginPage() {
         </CardContent>
       </Card>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen w-full items-center justify-center" aria-label="Loading login page">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+        </main>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
   );
 }

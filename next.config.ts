@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    serverActions: {
+      allowedOrigins: ["my-health-app-drab.vercel.app"], // ⚠️ add your custom domain too if you have one
+    },
+  },
   // Requires Next 15+. Keeps these out of the server bundle; loaded from node_modules instead.
   serverExternalPackages: ["tesseract.js", "pdfjs-dist", "unpdf"],
 

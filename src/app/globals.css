@@ -1,7 +1,19 @@
+
 /*
- * Tailwind v3 (shadcn-style HSL tokens). Verify with:  npm ls tailwindcss
- * If you are on Tailwind v4, replace these three lines with:  @import "tailwindcss";
+ * MyHealthApp — Pine & Marigold Design System
+ *
+ * Tailwind CSS v3 + shadcn-style HSL tokens.
+ *
+ * Design direction:
+ * - Deep pine green: primary brand identity
+ * - Marigold: controlled signature highlight
+ * - Warm mineral neutrals: light theme
+ * - Tinted near-black: dark theme
+ * - Semantic healthcare colors: success, warning, info, destructive
+ *
+
  */
+
  @tailwind base;
  @tailwind components;
  @tailwind utilities;
@@ -10,155 +22,286 @@
    :root {
      color-scheme: light;
  
-     --background: 220 40% 98%;
-     --foreground: 224 71.4% 4.1%;
+     /* ----------------------------------------------------------
+        FOUNDATIONS
+        ---------------------------------------------------------- */
+ 
+     --background: 150 14% 97%;
+     --foreground: 165 30% 9%;
+ 
      --card: 0 0% 100%;
-    --card-foreground: 224 71.4% 4.1%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 224 71.4% 4.1%;
+     --card-foreground: 165 30% 9%;
  
-     /* Soft lavender: a SURFACE color. Never use it as text/icon color on light backgrounds. */
-     --primary: 255 100% 87%;
-     --primary-foreground: 260 60% 20%;
+     --popover: 0 0% 100%;
+     --popover-foreground: 165 30% 9%;
  
-     --secondary: 210 40% 96.1%;
-     --secondary-foreground: 222.2 47.4% 11.2%;
-     --muted: 210 40% 96.1%;
-     --muted-foreground: 215.4 16.3% 46.9%;
+     /* ----------------------------------------------------------
+        PRIMARY BRAND — DEEP PINE
+        ---------------------------------------------------------- */
  
-     /* Pale blue: a SURFACE color as well. */
-     --accent: 196 78% 80%;
-     --accent-foreground: 196 60% 20%;
+     --primary: 158 62% 20%;
+     --primary-foreground: 150 20% 98%;
  
-     --destructive: 0 84.2% 60.2%;
-     --destructive-foreground: 210 40% 98%;
+     /* ----------------------------------------------------------
+        SECONDARY AND INTERACTIVE SURFACES
+        ---------------------------------------------------------- */
  
-     /* Decorative dividers (cards, separators). */
-     --border: 214.3 31.8% 91.4%;
+     --secondary: 150 12% 92%;
+     --secondary-foreground: 165 30% 14%;
  
-     /* Form-control borders must reach 3:1 against the page (WCAG 1.4.11). Measured: 3.21:1. */
-     --input: 214 15% 56%;
+     --muted: 150 10% 93%;
+     --muted-foreground: 160 8% 36%;
  
-     /* Keyboard focus indicator. Was lavender at 1.62:1 (nearly invisible). Measured now: 7.5:1. */
-     --ring: 256 58% 48%;
+     /* Neutral shadcn interaction token.
+        Keep Marigold separate from this token. */
+     --accent: 150 12% 92%;
+     --accent-foreground: 165 30% 14%;
  
-     /* Brand colors for TEXT and ICONS. Measured on the page background: 8.8:1 and 6.2:1. */
-     --brand: 256 58% 42%;
-     --brand-accent: 199 85% 30%;
+     /* ----------------------------------------------------------
+        SIGNATURE BRAND ACCENT — MARIGOLD
+        ---------------------------------------------------------- */
  
-     --chart-1: 255 80% 70%;
-     --chart-2: 196 70% 65%;
-     --chart-3: 197 37% 24%;
-     --chart-4: 43 74% 66%;
-     --chart-5: 27 87% 67%;
-     --radius: 0.75rem;
+     --brand: 158 62% 20%;
  
-     --sidebar-background: 240 5% 96%;
-     --sidebar-foreground: 240 6% 10%;
-     --sidebar-primary: 255 100% 87%;
-     --sidebar-primary-foreground: 260 60% 20%;
-     --sidebar-accent: 240 5% 90%;
-     --sidebar-accent-foreground: 240 6% 10%;
-     --sidebar-border: 240 5% 85%;
-     --sidebar-ring: 256 58% 48%;
+     --brand-accent: 38 92% 56%;
+     --brand-accent-foreground: 30 60% 10%;
+ 
+     /* ----------------------------------------------------------
+        SEMANTIC HEALTHCARE COLORS
+        ---------------------------------------------------------- */
+ 
+     --destructive: 0 68% 42%;
+     --destructive-foreground: 0 0% 100%;
+ 
+     --success: 152 58% 26%;
+     --success-foreground: 0 0% 100%;
+ 
+     --warning: 28 90% 34%;
+     --warning-foreground: 0 0% 100%;
+ 
+     --info: 187 25% 33%;
+     --info-foreground: 0 0% 100%;
+ 
+     /* ----------------------------------------------------------
+        BORDERS, INPUTS AND FOCUS
+        ---------------------------------------------------------- */
+ 
+     /* Subtle decorative separators. */
+     --border: 150 10% 87%;
+ 
+     /* Stronger control border for accessibility.
+        Approximately 3.2:1 against the light page/card surfaces. */
+     --input: 150 6% 53%;
+ 
+     /* Keyboard focus indicator. */
+     --ring: 158 60% 28%;
+ 
+     --radius: 0.625rem;
+ 
+     /* ----------------------------------------------------------
+        CHART COLORS
+        Five distinguishable series without the old
+        violet/blue-heavy brand appearance.
+        ---------------------------------------------------------- */
+ 
+     --chart-1: 158 62% 25%;
+     --chart-2: 38 75% 40%;
+     --chart-3: 12 58% 48%;
+     --chart-4: 187 32% 34%;
+     --chart-5: 220 12% 40%;
+ 
+     /* ----------------------------------------------------------
+        SIDEBAR
+        ---------------------------------------------------------- */
+ 
+     --sidebar-background: 150 12% 95%;
+     --sidebar-foreground: 165 30% 9%;
+ 
+     --sidebar-primary: 158 62% 20%;
+     --sidebar-primary-foreground: 150 20% 98%;
+ 
+     --sidebar-accent: 150 12% 92%;
+     --sidebar-accent-foreground: 165 30% 14%;
+ 
+     --sidebar-border: 150 10% 87%;
+     --sidebar-ring: 158 60% 28%;
    }
+ 
+   /* ============================================================
+      DARK THEME
+      ============================================================ */
  
    .dark {
      color-scheme: dark;
  
-     --background: 240 3% 9%; /* near-black */
-     --foreground: 210 40% 98%;
-     --card: 240 4% 12%;
-     --card-foreground: 210 40% 98%;
-     --popover: 240 4% 12%;
-     --popover-foreground: 210 40% 98%;
+     /* ----------------------------------------------------------
+        FOUNDATIONS
+        ---------------------------------------------------------- */
  
-     --primary: 255 100% 87%;
-     --primary-foreground: 260 60% 20%;
+     --background: 165 28% 6%;
+     --foreground: 150 14% 94%;
  
-     --secondary: 240 4% 18%;
-     --secondary-foreground: 210 40% 98%;
-     --muted: 240 4% 18%;
-     --muted-foreground: 215 20.2% 65.1%;
+     --card: 165 24% 9%;
+     --card-foreground: 150 14% 94%;
  
-     --accent: 196 78% 80%;
-     --accent-foreground: 196 60% 20%;
+     --popover: 165 24% 9%;
+     --popover-foreground: 150 14% 94%;
  
-     --destructive: 0 62.8% 30.6%;
-     --destructive-foreground: 210 40% 98%;
+     /* ----------------------------------------------------------
+        PRIMARY BRAND — SOFT MINT GREEN
+        ---------------------------------------------------------- */
  
-     --border: 240 4% 18%;
-     --input: 240 4% 42%; /* measured 3.22:1 on the dark background */
-     --ring: 255 100% 87%;
+     --primary: 158 52% 58%;
+     --primary-foreground: 165 40% 8%;
  
-     /* On dark, the lavender and pale blue ARE readable as text (10.6:1 and 12.4:1). */
-     --brand: 255 100% 87%;
-     --brand-accent: 196 78% 80%;
+     /* ----------------------------------------------------------
+        SECONDARY AND INTERACTIVE SURFACES
+        ---------------------------------------------------------- */
  
-     --chart-1: 255 80% 70%;
-     --chart-2: 196 70% 65%;
-     --chart-3: 30 80% 55%;
-     --chart-4: 280 65% 60%;
-     --chart-5: 340 75% 55%;
+     --secondary: 165 18% 14%;
+     --secondary-foreground: 150 14% 94%;
  
-     --sidebar-background: 240 3% 9%;
-     --sidebar-foreground: 210 40% 98%;
-     --sidebar-primary: 255 100% 87%;
-     --sidebar-primary-foreground: 260 60% 20%;
-     --sidebar-accent: 240 4% 18%;
-     --sidebar-accent-foreground: 210 40% 98%;
-     --sidebar-border: 240 4% 18%;
-     --sidebar-ring: 255 100% 87%;
+     --muted: 165 16% 13%;
+     --muted-foreground: 155 10% 66%;
+ 
+     --accent: 165 18% 14%;
+     --accent-foreground: 150 14% 94%;
+ 
+     /* ----------------------------------------------------------
+        SIGNATURE BRAND ACCENT — MARIGOLD
+        ---------------------------------------------------------- */
+ 
+     --brand: 158 52% 58%;
+ 
+     --brand-accent: 38 90% 58%;
+     --brand-accent-foreground: 30 60% 10%;
+ 
+     /* ----------------------------------------------------------
+        SEMANTIC HEALTHCARE COLORS
+        ---------------------------------------------------------- */
+ 
+     --destructive: 0 72% 62%;
+     --destructive-foreground: 165 40% 8%;
+ 
+     --success: 152 50% 56%;
+     --success-foreground: 165 40% 8%;
+ 
+     --warning: 22 92% 62%;
+     --warning-foreground: 165 40% 8%;
+ 
+     --info: 187 30% 62%;
+     --info-foreground: 165 40% 8%;
+ 
+     /* ----------------------------------------------------------
+        BORDERS, INPUTS AND FOCUS
+        ---------------------------------------------------------- */
+ 
+     --border: 165 14% 18%;
+ 
+     /* Approximately 3.15:1 against dark card surfaces. */
+     --input: 165 14% 38%;
+ 
+     --ring: 158 52% 58%;
+ 
+     /* ----------------------------------------------------------
+        CHART COLORS
+        ---------------------------------------------------------- */
+ 
+     --chart-1: 158 52% 62%;
+     --chart-2: 38 85% 62%;
+     --chart-3: 12 65% 68%;
+     --chart-4: 187 40% 65%;
+     --chart-5: 220 15% 72%;
+ 
+     /* ----------------------------------------------------------
+        SIDEBAR
+        ---------------------------------------------------------- */
+ 
+     --sidebar-background: 165 24% 7%;
+     --sidebar-foreground: 150 14% 94%;
+ 
+     --sidebar-primary: 158 52% 58%;
+     --sidebar-primary-foreground: 165 40% 8%;
+ 
+     --sidebar-accent: 165 18% 14%;
+     --sidebar-accent-foreground: 150 14% 94%;
+ 
+     --sidebar-border: 165 14% 18%;
+     --sidebar-ring: 158 52% 58%;
    }
  
-   /*
-    * Without these, the page ignores the theme tokens (white text on a white page in dark mode)
-    * and every border falls back to Tailwind's default gray instead of --border.
-    * Plain CSS on purpose: no dependency on tailwind.config color names.
-    */
-    * {
-      border-color: hsl(var(--border));
-    }
-  
-    html {
-      -webkit-text-size-adjust: 100%;
-      text-size-adjust: 100%;
-    }
-  
-    body {
-      background-color: hsl(var(--background));
-      color: hsl(var(--foreground));
-    }
-  
-    h1, h2, h3 {
-      text-wrap: balance;
-    }
+   /* ------------------------------------------------------------
+      GLOBAL FOUNDATION STYLES
+      ------------------------------------------------------------ */
+ 
+   * {
+     border-color: hsl(var(--border));
+   }
+ 
+   html {
+     -webkit-text-size-adjust: 100%;
+     text-size-adjust: 100%;
+   }
+ 
+   body {
+     background-color: hsl(var(--background));
+     color: hsl(var(--foreground));
+ 
+     /* Backward compatibility for existing font-headline references
+        and CSS using the former headline variable. */
+     --font-headline: var(--font-display);
+   }
+ 
+   /* Display typography is reserved for major headings. */
+   h1,
+   h2 {
+     font-family:
+       var(--font-display),
+       var(--font-deva),
+       system-ui,
+       sans-serif;
+ 
+     letter-spacing: -0.02em;
+   }
+ 
+   h1,
+   h2,
+   h3 {
+     text-wrap: balance;
+   }
  }
+ 
+ /* More natural paragraph wrapping. */
  p {
-  text-wrap: pretty;
-}
-
-/* ADDED: fallback for any interactive element that doesn't carry an
-   explicit focus-visible:ring-* utility (native <a>, a third-party
-   widget, anything added later and missed). Components using Tailwind's
-   ring utilities already override this per-element; this only fills
-   the gap, it doesn't double up visually where rings are already set. */
-:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
-}
+   text-wrap: pretty;
+ }
+ 
+ /* Keyboard focus fallback.
+    Elements already using a Tailwind focus-visible ring or outline
+    keep their component-specific focus treatment without a duplicate. */
+ :focus-visible:not([class*="focus-visible:ring"]):not([class*="focus-visible:outline"]) {
+   outline: 2px solid hsl(var(--ring));
+   outline-offset: 2px;
+ }
+ 
+ /* ============================================================
+    CUSTOM UTILITIES
+    ============================================================ */
  
  @layer utilities {
    .text-brand {
      color: hsl(var(--brand));
    }
  
-   /* Gradient headline text. Both stops are >= 4.5:1 on the page background in light AND dark mode. */
+   /*
+    * Backward-compatible class name.
+    * Replaced the old decorative gradient with a solid brand color.
+    * Existing JSX using text-gradient-brand will continue to render.
+    */
    .text-gradient-brand {
-     background-image: linear-gradient(90deg, hsl(var(--brand)), hsl(var(--brand-accent)));
-     -webkit-background-clip: text;
-     background-clip: text;
-     color: transparent;
+     color: hsl(var(--brand));
+     background-image: none;
+     -webkit-text-fill-color: currentColor;
    }
  
    .animated-fade-in {
@@ -168,16 +311,22 @@
    .animated-slide-in {
      animation: slideIn 0.5s ease-in-out both;
    }
+ 
    .animate-vitals-scroll {
-    animation: vitalsScroll 9s linear infinite;
-  }
+     animation: vitalsScroll 9s linear infinite;
+   }
  }
  
- /* Keyframes live OUTSIDE @layer so they can never be purged away. */
+ /* ============================================================
+    KEYFRAMES
+    Kept outside @layer to preserve the existing animations.
+    ============================================================ */
+ 
  @keyframes fadeIn {
    from {
      opacity: 0;
    }
+ 
    to {
      opacity: 1;
    }
@@ -188,17 +337,27 @@
      transform: translateY(20px);
      opacity: 0;
    }
+ 
    to {
      transform: translateY(0);
      opacity: 1;
    }
  }
- @keyframes vitalsScroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
  
- /* Respect the OS "reduce motion" setting (vestibular disorders, migraines). */
+ @keyframes vitalsScroll {
+   from {
+     transform: translateX(0);
+   }
+ 
+   to {
+     transform: translateX(-50%);
+   }
+ }
+ 
+ /* ============================================================
+    ACCESSIBILITY — REDUCED MOTION
+    ============================================================ */
+ 
  @media (prefers-reduced-motion: reduce) {
    *,
    *::before,
@@ -208,5 +367,5 @@
      transition-duration: 0.01ms !important;
      scroll-behavior: auto !important;
    }
-   
  }
+ 

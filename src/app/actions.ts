@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { generateJsonAIResponse } from "@/lib/ai-client";
-import { analyzeDocumentDataUri } from "@/lib/document-analysis";
+
 import { detectCrisis, hasProfile, sanitizeProfile } from "@/lib/diagnosis-ui";
 import { logger } from "@/lib/logger";
 import { assessSymptoms } from "@/lib/diagnosis-core";
@@ -42,7 +42,7 @@ const MAX_HISTORY = 20;
 const MAX_USER_CHARS = 2_000;
 const MAX_ASSISTANT_CHARS = 6_000; // assistant turns carry serialized diagnoses
  // after this, a diagnosis is forced
-const MAX_DOCUMENT_DATA_URI_LENGTH = 25_000_000;
+
  // must stay below maxDuration (60)
 
 
@@ -79,13 +79,7 @@ const diagnosisInputSchema = z
     message: "Last message must come from the user.",
   });
 
-const documentInputSchema = z.object({
-  documentDataUri: z
-    .string()
-    .trim()
-    .min(50, "Invalid document data.")
-    .max(MAX_DOCUMENT_DATA_URI_LENGTH, "The document is too large."),
-});
+
 
 const motivationInputSchema = z.object({
   theme: z.string().max(40),
@@ -196,14 +190,39 @@ export async function getDoctorsAction(): Promise<ActionResponse<Doctor[]>> {
    DOCUMENT ANALYSIS
    ============================================================ */
 
-export async function analyzeDocumentAction(
-  input: AnalyzeDocumentInput
-): Promise<ActionResponse<AnalyzeDocumentOutput>> {
-  const parsed = documentInputSchema.safeParse(input);
-  if (!parsed.success) {
-    logger.warn("Invalid document-analysis input", { issueCount: parsed.error.issues.length });
-    return { success: false, error: "Invalid document. Please upload a valid medical document." };
+
+ /* ============================================================
+   PASSWORD RESET RATE LIMIT
+   ============================================================ */
+
+export async function requestPasswordResetAction(
+  email: string
+): Promise<ActionResponse<null>> {
+  // Validate the supplied email without storing or logging it.
+  const parsedEmail = z.string().trim().email().max(254).safeParse(email);
+
+  if (!parsedEmail.success) {
+    return {
+      success: false,
+      error: "Please enter a valid email address.",
+    };
   }
-  return analyzeDocumentDataUri(parsed.data.documentDataUri);
+
+  // Maximum 5 password-reset attempts per IP per hour.
+  const ip = getClientIp(await headers());
+
+  const rl = await rateLimit("pwreset", 5, 3_600).check(ip);
+
+  if (!rl.allowed) {
+    return {
+      success: false,
+      error: "Too many password-reset requests. Please try again later.",
+      code: "rate_limited",
+    };
+  }
+
+  return {
+    success: true,
+    data: null,
+  };
 }
-  

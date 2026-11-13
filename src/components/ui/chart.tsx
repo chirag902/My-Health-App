@@ -34,16 +34,22 @@ type ChartContainerProps = React.ComponentProps<"div"> & {
   ref?: React.Ref<HTMLDivElement>
   config: ChartConfig
   children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>["children"]
-  /** Minimum pixel height passed to ResponsiveContainer. Prevents the
-   *  "width(0) / height(0)" recharts warning when a parent has no
-   *  explicit height on first paint. */
   minHeight?: number
-  /** CSP nonce for the injected <style> tag. Wire this to your
-   *  middleware-generated nonce once CSP is added (next.config.ts). */
   nonce?: string
+  isEmpty?: boolean
+  emptyFallback?: React.ReactNode
+  "aria-label"?: string
+  accessibleData?: {
+    caption: string
+    columns: { key: string; label: string }[]
+    rows: Record<string, React.ReactNode>[]
+  }
 }
 
 function ChartContainer({
+  accessibleData,
+  isEmpty = false,
+  emptyFallback,
   id,
   className,
   children,
@@ -55,6 +61,12 @@ function ChartContainer({
 }: ChartContainerProps) {
   const uniqueId = React.useId()
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`
+  const [showTable, setShowTable] = React.useState(false);
+
+  if (isEmpty) {
+    return <>{emptyFallback ?? null}</>;
+  }
+  
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -80,13 +92,88 @@ function ChartContainer({
         {...props}
       >
         <ChartStyle id={chartId} config={config} nonce={nonce} />
-        <RechartsPrimitive.ResponsiveContainer minHeight={minHeight}>
-          {children}
-        </RechartsPrimitive.ResponsiveContainer>
+        <span className="sr-only" role="img" aria-label={props["aria-label"] ?? "Chart"}>
+  {props["aria-label"] ?? "Data visualization"}
+</span>
+{accessibleData && (
+  <div className="sr-only">
+    <table>
+      <caption>
+        {accessibleData.caption ?? props["aria-label"] ?? "Chart data"}
+      </caption>
+      <thead>
+        <tr>
+          {accessibleData.columns.map((column) => (
+            <th key={column.key} scope="col">
+              {column.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {accessibleData.rows.map((row, rowIndex) => (
+          <tr key={rowIndex}>
+            {accessibleData.columns.map((column) => (
+              <td key={column.key}>
+                {row[column.key] ?? "—"}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}
+
+{accessibleData && (
+  <button
+    type="button"
+    className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-foreground focus:ring-2 focus:ring-ring"
+    aria-expanded={showTable}
+    onClick={() => setShowTable((previous) => !previous)}
+  >
+    {showTable ? "Hide data table" : "View chart as table"}
+  </button>
+)}
+
+{showTable && accessibleData && (
+  <div className="w-full overflow-x-auto rounded-md border border-border">
+    <table className="w-full text-left text-sm">
+      <caption className="p-3 text-left font-medium">
+        {accessibleData.caption ?? props["aria-label"] ?? "Chart data"}
+      </caption>
+      <thead className="bg-muted">
+        <tr>
+          {accessibleData.columns.map((column) => (
+            <th key={column.key} scope="col" className="p-3 font-medium">
+              {column.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {accessibleData.rows.map((row, rowIndex) => (
+          <tr key={rowIndex} className="border-t border-border">
+            {accessibleData.columns.map((column) => (
+              <td key={column.key} className="p-3">
+                {row[column.key] ?? "—"}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}
+
+<RechartsPrimitive.ResponsiveContainer minHeight={minHeight}>
+  {children}
+</RechartsPrimitive.ResponsiveContainer>
       </div>
     </ChartContext.Provider>
   )
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Chart Style                                                                */
@@ -103,33 +190,35 @@ function ChartStyle({
 }) {
   const colorConfig = Object.entries(config).filter(
     ([, itemConfig]) => itemConfig.theme || itemConfig.color
-  )
-  if (!colorConfig.length) return null
+  );
+
+  if (!colorConfig.length) return null;
+
+  const css = Object.entries(THEMES)
+    .map(([theme, prefix]) => {
+      const declarations = colorConfig
+        .map(([key, itemConfig]) => {
+          const color =
+            itemConfig.theme?.[
+              theme as keyof typeof itemConfig.theme
+            ] ?? itemConfig.color;
+
+          return color ? `  --color-${key}: ${color};` : null;
+        })
+        .filter((value): value is string => value !== null)
+        .join("\n");
+
+      return `${prefix} [data-chart="${id}"] {\n${declarations}\n}`;
+    })
+    .join("\n");
 
   return (
-    <style
-      nonce={nonce}
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ?? itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
-  })
-  .filter(Boolean)
-  .join("\n")}
+    <style nonce={nonce}>
+      {css}
+    </style>
+  );
 }
-`
-          )
-          .join("\n"),
-      }}
-    />
-  )
-}
+
 
 /* -------------------------------------------------------------------------- */
 /* Shared payload types (loose on purpose — recharts 3 payload value shapes   */

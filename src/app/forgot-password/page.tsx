@@ -98,7 +98,7 @@ export default function ForgotPasswordPage() {
         setIsSending(false);
       }
     },
-    [auth, email, getAuthErrorMessage, toast]
+    [auth, email, toast]
   );
 
   if (emailSent) {
