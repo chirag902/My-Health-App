@@ -334,11 +334,17 @@ setIsLoadingHabits(true);
             );
           } catch (error) {
             console.error("Failed to seed default habits:", error);
+          
+            hasSeededRef.current = false;
+            setLoadFailed(true);
+            setIsLoadingHabits(false);
           }
-          return; // onSnapshot fires again once seed writes land
+          
+          return; // onSnapshot fires again once seed writes land// onSnapshot fires again once seed writes land
         }
 
         setFirestoreHabits(loadedHabits);
+setIsLoadingHabits(false);
         
       },
       (error: unknown) => {
