@@ -23,9 +23,10 @@ import {
 } from "@/lib/text-utils";
 import type { ActionResponse } from "@/lib/action-types";
 import type { AnalyzeDocumentOutput } from "@/lib/types";
+import { containsDosage } from "@/lib/text-utils";
 
 export const MEDICAL_DISCLAIMER =
-  "This analysis is for informational purposes only and is not a medical diagnosis. Laboratory results should be interpreted by a qualified healthcare professional using the patient's symptoms, history, examination, and laboratory reference ranges.";
+  "This analysis is for informational purposes only and is not a medical diagnosis. Laboratory results should be interpreted by a qualified healthcare professional.";
 
 const MAX_TEXT_CHARS = 60_000;
 const MAX_AI_METRICS = 100;
@@ -258,7 +259,11 @@ export async function analyzeLabText(
   }
 
   const summary = limitText(result.data.summary, 5_000) || buildLocalSummary(valued);
-  const aiRecommendations = cleanStringArray(result.data.recommendations, 8, 500);
+  const aiRecommendations = cleanStringArray(
+    result.data.recommendations,
+    8,
+    500
+  ).filter((item) => !containsDosage(item));
 
   return {
     success: true,

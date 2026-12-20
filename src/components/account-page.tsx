@@ -36,8 +36,13 @@ const DELETE_CONFIRM_TEXT = "DELETE";
 // as more features gain Firestore persistence (health-records isn't
 // persisted yet per your own project notes, so it's excluded for now).
 // USER_SUBCOLLECTIONS_TO_WIPE
-const USER_SUBCOLLECTIONS_TO_WIPE = ["motivation", "habits", "journal", "diagnosisFeedback"] as const;
-
+const USER_SUBCOLLECTIONS_TO_WIPE = [
+  "motivation",
+  "habits",
+  "journal",
+  "diagnosisFeedback",
+  "labHistory",
+] as const;
 
 function getFirebaseError(error: unknown) {
   if (error instanceof Error) {
@@ -160,21 +165,20 @@ export default function AccountPage() {
 
   const handleChangePassword = useCallback(async () => {
     if (!user || !auth || !user.email || isSendingPasswordReset) return;
-    setIsSendingPasswordReset(true);
-    // account-page.tsx — handleChangePassword, add before sendPasswordResetEmail call
-// Check the server-side IP rate limit before sending the reset email.
-const rateLimitResult = await requestPasswordResetAction(user.email.trim());
 
-if (!rateLimitResult.success) {
-  toast({
-    variant: "destructive",
-    title: "Password reset unavailable",
-    description: rateLimitResult.error,
-  });
-  return;
-}
-await sendPasswordResetEmail(auth, user.email);
+    setIsSendingPasswordReset(true);
     try {
+      // Apply the server-side rate limit before asking Firebase to send the email.
+      const rateLimitResult = await requestPasswordResetAction(user.email.trim());
+      if (!rateLimitResult.success) {
+        toast({
+          variant: "destructive",
+          title: "Password reset unavailable",
+          description: rateLimitResult.error,
+        });
+        return;
+      }
+
       await sendPasswordResetEmail(auth, user.email);
       toast({ title: "Check your email", description: "We've sent a password reset link to your email address." });
     } catch (error: unknown) {
@@ -204,30 +208,41 @@ await sendPasswordResetEmail(auth, user.email);
     }
   }, [isSendingVerification, toast, user]);
 
-  // REPLACE deletion logic in full:
-
-// src/components/account-page.tsx
-// Replace the existing attemptDelete useCallback in full.
-
 const attemptDelete = useCallback(async () => {
   if (!user || !db) return;
 
   // Client-only state tied to this browser, not Firestore.
   // Cleared first, before any network call.
+ 
+  // Best-effort cleanup of health-related and consent keys held
+  // locally on this device.
   try {
     localStorage.removeItem("mha.feedbackConsent.v1");
     localStorage.removeItem("motivation_history_v1");
     localStorage.removeItem("mha.recentCheckins.v1");
     localStorage.removeItem("mha.historyConsent.v1");
+    localStorage.removeItem("mha.healthProfile.v1");
 
-    // Clear unfinished new journal entry draft.
+    // Clear this account's UID-scoped journal draft.
+    localStorage.removeItem(`journal-draft:${user.uid}`);
+
+    // Clear the unfinished new journal draft.
     sessionStorage.removeItem("mha.journalDraft.new");
 
-    // mha.lang.v1 intentionally kept — not health data,
-    // no consent was required to set it.
+    // Remove cached Test Insights entries using the known prefix.
+    for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+      const key = sessionStorage.key(i);
+
+      if (key?.startsWith("mha:test-insight:v1:")) {
+        sessionStorage.removeItem(key);
+      }
+    }
+
+    // mha.lang.v1 is intentionally retained as a language preference.
   } catch {
-    /* storage blocked (private mode, disabled storage): non-fatal, continue */
+    /* Storage blocked or unavailable: non-fatal, continue. */
   }
+
 
   for (const collectionName of USER_SUBCOLLECTIONS_TO_WIPE) {
     await wipeUserCollection(db, user.uid, collectionName);

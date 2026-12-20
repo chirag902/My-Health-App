@@ -1,16 +1,52 @@
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+
+  // Low-overhead browser security headers.
+  // Avoid a CSP until Firebase, Groq/API, font, and inline-script
+  // requirements have been audited.
+  async headers() {
+    const securityHeaders = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },
+      {
+        key: "Referrer-Policy",
+        value: "strict-origin-when-cross-origin",
+      },
+      ...(process.env.NODE_ENV === "production"
+        ? [
+            {
+              key: "Strict-Transport-Security",
+              value: "max-age=31536000",
+            },
+          ]
+        : []),
+    ];
+
+    return [
+      {
+        source: "/:path*",
+        headers: securityHeaders,
+      },
+    ];
+  },
+
   experimental: {
     serverActions: {
-      allowedOrigins: ["my-health-app-drab.vercel.app"], // ⚠️ add your custom domain too if you have one
+      allowedOrigins: ["my-health-app-drab.vercel.app"],
     },
   },
-  // Requires Next 15+. Keeps these out of the server bundle; loaded from node_modules instead.
-  serverExternalPackages: ["tesseract.js", "pdfjs-dist", "unpdf"],
 
-  // tesseract loads its WASM + worker script dynamically, which Vercel's file tracer cannot see.
-  // Force-include them, plus our bundled language data (tessdata/eng.traineddata).
+  // Keep OCR and PDF processing packages external to the server bundle.
+  serverExternalPackages: [
+    "tesseract.js",
+    "pdfjs-dist",
+    "unpdf",
+  ],
+
+  // Include Tesseract worker files and language data in the
+  // deployed API route so document analysis can find them.
   outputFileTracingIncludes: {
     "/api/analyze-document": [
       "./tessdata/**/*",
@@ -19,21 +55,28 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // pdfjs-dist optionally requires the native `canvas` package (Node only). Stub it in the browser bundle.
+  // Prevent the optional Node-only canvas package from being
+  // resolved in the browser bundle.
   webpack: (config, { isServer }) => {
     if (!isServer) {
-      config.resolve.alias = { ...config.resolve.alias, canvas: false };
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        canvas: false,
+      };
     }
+
     return config;
   },
 
-  // TODO: remove these two once the codebase is clean. They hide real bugs.
-  typescript: { ignoreBuildErrors: true },
-  eslint: { ignoreDuringBuilds: true },
-
+  // Allow images hosted by placehold.co.
   images: {
     remotePatterns: [
-      { protocol: "https", hostname: "placehold.co", port: "", pathname: "/**" },
+      {
+        protocol: "https",
+        hostname: "placehold.co",
+        port: "",
+        pathname: "/**",
+      },
     ],
   },
 };

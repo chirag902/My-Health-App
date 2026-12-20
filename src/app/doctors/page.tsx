@@ -10,7 +10,7 @@ import type { Doctor } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Find a Doctor | MyHealthApp",
-  description: "Browse our curated list of top-rated, verified health professionals.",
+  description: "Explore the MyHealthApp healthcare professional directory.",
 };
 
 interface DoctorsPageProps {
@@ -62,7 +62,10 @@ export default async function DoctorsPage({ searchParams }: DoctorsPageProps) {
       <div className="mb-8 text-center">
         <h1 className="text-4xl font-bold tracking-tight">Find a Doctor or Therapist</h1>
         <p className="mx-auto mt-2 max-w-2xl text-muted-foreground">
-          Browse our curated list of top-rated, verified health professionals.
+          Explore healthcare specialties and directory entries.
+        </p>
+        <p className="mx-auto mt-3 max-w-2xl rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-muted-foreground">
+          Demo directory: the profiles shown here are sample data, not verified or bookable healthcare professionals. Do not use them to select or contact a provider.
         </p>
       </div>
 

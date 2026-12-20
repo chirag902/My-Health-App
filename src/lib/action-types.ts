@@ -1,11 +1,14 @@
+
 export type ActionErrorCode =
   | "invalid_input"
+  | "unauthorized"
   | "rate_limited"
   | "unavailable"
   | "timeout"
   | "not_configured"
   | "invalid_response"
   | "too_large";
+
 
 export type ActionSuccess<T> = { success: true; data: T };
 export type ActionError = {

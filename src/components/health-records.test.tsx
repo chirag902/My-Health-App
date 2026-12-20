@@ -1,10 +1,6 @@
+// health-records.test.tsx
 // @vitest-environment jsdom
-//
-// Behaviour tests for the Health Records screen.
-// Shadcn components, the toast hook, next/dynamic and client-document are replaced by test doubles;
-// everything else (the component itself, the helpers, the logger) is real.
-
-import { cleanup, fireEvent, render, screen, act } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +8,31 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   prepareDocument: vi.fn(),
   getIdToken: vi.fn(),
+  firestoreCollection: vi.fn(),
+  firestoreQuery: vi.fn(),
+  firestoreOrderBy: vi.fn(),
+  firestoreOnSnapshot: vi.fn(),
+  firestoreDoc: vi.fn(),
+  firestoreDeleteDoc: vi.fn(),
+}));
+
+const firebaseMocks = vi.hoisted(() => ({
+  db: {},
+  user: { uid: "test-user-123" as string } as { uid: string } | null,
+}));
+
+vi.mock("@/firebase", () => ({
+  useFirestore: () => firebaseMocks.db,
+  useUser: () => ({ user: firebaseMocks.user, isUserLoading: false, userError: null }),
+}));
+
+vi.mock("firebase/firestore", () => ({
+  collection: mocks.firestoreCollection,
+  query: mocks.firestoreQuery,
+  orderBy: mocks.firestoreOrderBy,
+  onSnapshot: mocks.firestoreOnSnapshot,
+  doc: mocks.firestoreDoc,
+  deleteDoc: mocks.firestoreDeleteDoc,
 }));
 
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
@@ -23,7 +44,6 @@ vi.mock("@/lib/client-document", () => ({
   prepareDocument: mocks.prepareDocument,
 }));
 
-/* Replaced so the test needs neither recharts nor the real results renderer. */
 vi.mock("./health-trends-chart", async () => {
   const { createElement } = await import("react");
   return {
@@ -40,7 +60,6 @@ vi.mock("./document-analysis-results", async () => {
   };
 });
 
-/* next/dynamic: render the lazily imported module synchronously-ish through React.lazy. */
 vi.mock("next/dynamic", async () => {
   const React = await import("react");
   return {
@@ -55,16 +74,11 @@ vi.mock("next/dynamic", async () => {
 
 import HealthRecords from "./health-records";
 
-/* ============================================================
-   HELPERS
-   ============================================================ */
-
 const fetchMock = vi.fn();
 
 const jsonResponse = (body: unknown, status = 200) =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response;
 
-/** What Vercel returns for 413/504: an HTML/plain page, not JSON. */
 const nonJsonResponse = (status: number) =>
   ({
     ok: false,
@@ -85,22 +99,29 @@ const consentBox = () => screen.getByRole("checkbox") as HTMLInputElement;
 const chooseFile = (container: HTMLElement, file: File) =>
   fireEvent.change(fileInput(container), { target: { files: [file] } });
 
-/** Tick consent, then pick a file, the way a real user would. */
 function startUpload(container: HTMLElement, file: File = pdf()) {
   fireEvent.click(consentBox());
   chooseFile(container, file);
 }
 
-/** The inline consent error. Looked up by id: shadcn <Alert> also renders role="alert", so the role is not unique. */
 const consentError = () => document.getElementById("analysis-consent-error");
 
 const toastTitles = () => mocks.toast.mock.calls.map(([arg]) => (arg as { title: string }).title);
 const lastToast = () => mocks.toast.mock.calls.at(-1)?.[0] as { title: string; description?: string; variant?: string };
 
-/** Let pending promises (prepareDocument, fetch, json) settle. */
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
 beforeEach(() => {
+  firebaseMocks.user = { uid: "test-user-123" };
+  mocks.firestoreCollection.mockImplementation((...args: unknown[]) => ({ path: args }));
+  mocks.firestoreQuery.mockImplementation((...args: unknown[]) => ({ queryArgs: args }));
+  mocks.firestoreOrderBy.mockImplementation((...args: unknown[]) => ({ orderByArgs: args }));
+  mocks.firestoreDoc.mockImplementation((...args: unknown[]) => ({ docPath: args }));
+  mocks.firestoreDeleteDoc.mockResolvedValue(undefined);
+  mocks.firestoreOnSnapshot.mockImplementation((_query: unknown, onNext: (snapshot: { docs: unknown[] }) => void) => {
+    onNext({ docs: [] });
+    return vi.fn();
+  });
   mocks.getIdToken.mockImplementation(async (forceRefresh?: boolean) => (forceRefresh ? "fresh-token" : "token-123"));
   mocks.prepareDocument.mockResolvedValue({ kind: "text", text: "Haemoglobin 13.5 g/dL 13 - 17" });
   fetchMock.mockResolvedValue(jsonResponse(SUCCESS));
@@ -115,12 +136,15 @@ afterEach(() => {
   mocks.toast.mockReset();
   mocks.prepareDocument.mockReset();
   mocks.getIdToken.mockReset();
+  mocks.firestoreCollection.mockReset();
+  mocks.firestoreQuery.mockReset();
+  mocks.firestoreOrderBy.mockReset();
+  mocks.firestoreOnSnapshot.mockReset();
+  mocks.firestoreDoc.mockReset();
+  mocks.firestoreDeleteDoc.mockReset();
+  firebaseMocks.user = { uid: "test-user-123" };
   fetchMock.mockReset();
 });
-
-/* ============================================================
-   1. THE REPORTED BUG: "my upload button is not working"
-   ============================================================ */
 
 describe("upload button and consent", () => {
   it("is NOT disabled before consent is given (regression: it used to look dead)", () => {
@@ -148,7 +172,7 @@ describe("upload button and consent", () => {
     render(<HealthRecords />);
     const user = userEvent.setup();
 
-    await user.click(uploadButton()); // no consent -> error
+    await user.click(uploadButton());
     expect(consentError()).not.toBeNull();
 
     await user.click(consentBox());
@@ -161,17 +185,13 @@ describe("upload button and consent", () => {
   it("enforces consent even if the file input fires on its own", () => {
     const { container } = render(<HealthRecords />);
 
-    chooseFile(container, pdf()); // no consent ticked
+    chooseFile(container, pdf());
 
     expect(mocks.prepareDocument).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(consentError()).not.toBeNull();
   });
 });
-
-/* ============================================================
-   2. FILE VALIDATION
-   ============================================================ */
 
 describe("file validation", () => {
   it("rejects unsupported types without touching the network", () => {
@@ -221,10 +241,6 @@ describe("file validation", () => {
   });
 });
 
-/* ============================================================
-   3. HAPPY PATH + SERVER REQUESTS
-   ============================================================ */
-
 describe("analysis flow", () => {
   it("sends extracted text as JSON and shows the results", async () => {
     const { container } = render(<HealthRecords />);
@@ -240,7 +256,7 @@ describe("analysis flow", () => {
     expect(JSON.parse(init.body)).toEqual({ text: "Haemoglobin 13.5 g/dL 13 - 17" });
 
     expect(toastTitles()).toContain("Document analyzed");
-    expect(uploadButton().disabled).toBe(false); // back to idle
+    expect(uploadButton().disabled).toBe(false);
   });
 
   it("sends images as multipart form data under the field 'document'", async () => {
@@ -323,10 +339,6 @@ describe("analysis flow", () => {
   });
 });
 
-/* ============================================================
-   3b. SIGN-IN: the API now requires a Firebase ID token
-   ============================================================ */
-
 describe("authentication", () => {
   it("sends the signed-in user's token with text requests", async () => {
     const { container } = render(<HealthRecords />);
@@ -369,7 +381,7 @@ describe("authentication", () => {
       description: "Please sign in to analyze a document.",
       variant: "destructive",
     });
-    expect(mocks.prepareDocument).not.toHaveBeenCalled(); // did not waste time reading a big PDF
+    expect(mocks.prepareDocument).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(uploadButton().disabled).toBe(false);
   });
@@ -388,7 +400,7 @@ describe("authentication", () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer token-123");
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer fresh-token");
     expect(mocks.getIdToken).toHaveBeenLastCalledWith(true);
-    expect(toastTitles()).not.toContain("Analysis failed"); // the user never saw the hiccup
+    expect(toastTitles()).not.toContain("Analysis failed");
   });
 
   it("does not loop: a second 401 is reported, after exactly two requests", async () => {
@@ -447,11 +459,6 @@ describe("authentication", () => {
   });
 });
 
-/* ============================================================
-   4. CANCEL, UNMOUNT, STALE REQUESTS, TIMEOUT
-   ============================================================ */
-
-/** A fetch that stays pending until aborted, like a slow server. */
 function pendingUntilAborted() {
   const signals: AbortSignal[] = [];
 
@@ -535,10 +542,6 @@ describe("cancel, unmount and timeouts", () => {
   });
 });
 
-/* ============================================================
-   5. DRAG AND DROP
-   ============================================================ */
-
 describe("drag and drop", () => {
   const dropZone = () => screen.getByText(/upload your document/i).closest("div") as HTMLElement;
 
@@ -572,22 +575,21 @@ describe("drag and drop", () => {
   });
 });
 
-/* ============================================================
-   6. SAMPLE DATA + ACCESSIBILITY
-   ============================================================ */
-
 describe("sample data and accessibility", () => {
-  it("shows a non-empty trend chart and clearly labelled sample rows (regression: chart was all zeros)", async () => {
+  it("shows the health reports empty state without fabricated sample data", () => {
     render(<HealthRecords />);
 
-    const chart = await screen.findByTestId("chart");
-    const points = JSON.parse(chart.getAttribute("data-points") as string) as Array<{ records: number }>;
+    expect(
+      screen.getByRole("heading", { name: /saved lab history/i })
+    ).toBeTruthy();
 
-    expect(points).toHaveLength(6);
-    expect(points.reduce((sum, p) => sum + p.records, 0)).toBe(3);
+    expect(
+      screen.getByText(/no saved lab history yet/i)
+    ).toBeTruthy();
 
-    expect(screen.getAllByRole("row")).toHaveLength(4); // header + 3 sample records
-    expect(screen.getAllByText("Sample").length).toBe(3);
+    expect(screen.queryByTestId("chart")).toBeNull();
+    expect(screen.queryAllByRole("row")).toHaveLength(0);
+    expect(screen.queryByText("Sample")).toBeNull();
   });
 
   it("announces progress to screen readers", async () => {
@@ -605,5 +607,166 @@ describe("sample data and accessibility", () => {
     const { container } = render(<HealthRecords />);
 
     expect(fileInput(container).getAttribute("aria-label")).toMatch(/choose a document/i);
+  });
+});
+
+/* ============================================================
+   SAVED LAB HISTORY (Firestore live subscription)
+   ============================================================ */
+
+describe("saved lab history", () => {
+  const sampleDoc = (id: string, data: Record<string, unknown>) => ({
+    id,
+    data: () => data,
+  });
+
+  it("subscribes only to the signed-in user's labHistory ordered newest first", () => {
+    render(<HealthRecords />);
+
+    expect(mocks.firestoreCollection).toHaveBeenCalledWith(
+      firebaseMocks.db,
+      "users",
+      "test-user-123",
+      "labHistory",
+    );
+    expect(mocks.firestoreOrderBy).toHaveBeenCalledWith("createdAt", "desc");
+    expect(mocks.firestoreQuery).toHaveBeenCalled();
+    expect(mocks.firestoreOnSnapshot).toHaveBeenCalled();
+  });
+
+  it("shows the empty-history state when the live collection has no records", () => {
+    render(<HealthRecords />);
+
+    expect(screen.getByText(/no saved lab history yet/i)).toBeTruthy();
+  });
+
+  it("renders a live saved record and normalizes malformed fields safely", () => {
+    mocks.firestoreOnSnapshot.mockImplementation((_query: unknown, onNext: (snapshot: { docs: unknown[] }) => void) => {
+      onNext({ docs: [sampleDoc("record-1", {
+        analysisDate: "2026-12-20",
+        summary: "Saved lab summary",
+        userId: "test-user-123",
+        values: [
+          { metric: "Glucose", value: "126", unit: "mg/dL", referenceRange: "70–100", flag: "high" },
+          null,
+          { metric: 17, value: null, flag: "unexpected" },
+        ],
+      })] });
+      return vi.fn();
+    });
+
+    render(<HealthRecords />);
+
+    expect(screen.getByText("Saved lab summary")).toBeTruthy();
+    expect(screen.getByText("Glucose")).toBeTruthy();
+    expect(screen.getByText("126 mg/dL")).toBeTruthy();
+    expect(screen.getByText("Unknown test")).toBeTruthy();
+    expect(screen.getByText("unknown", { exact: true })).toBeTruthy();
+  });
+
+  it("updates the displayed history when the live snapshot emits a later record", () => {
+    let emitSnapshot: ((snapshot: { docs: unknown[] }) => void) | undefined;
+    mocks.firestoreOnSnapshot.mockImplementation((_query: unknown, onNext: (snapshot: { docs: unknown[] }) => void) => {
+      emitSnapshot = onNext;
+      onNext({ docs: [] });
+      return vi.fn();
+    });
+
+    render(<HealthRecords />);
+    expect(screen.getByText(/no saved lab history yet/i)).toBeTruthy();
+
+    act(() => {
+      emitSnapshot?.({ docs: [sampleDoc("record-live", { analysisDate: "2026-12-20", summary: "Live update arrived", values: [], userId: "test-user-123" })] });
+    });
+    expect(screen.getByText("Live update arrived")).toBeTruthy();
+  });
+
+  it("renders the printable record and calls print, then clears it after afterprint", async () => {
+    mocks.firestoreOnSnapshot.mockImplementation((_query: unknown, onNext: (snapshot: { docs: unknown[] }) => void) => {
+      onNext({ docs: [sampleDoc("record-print", { analysisDate: "2026-12-20", summary: "Printable summary", values: [{ metric: "Glucose", value: "126", unit: "mg/dL", referenceRange: "70–100", flag: "high" }], userId: "test-user-123" })] });
+      return vi.fn();
+    });
+    const printMock = vi.fn();
+    Object.defineProperty(window, "print", { configurable: true, value: printMock });
+    const rafMock = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+    const cancelRafMock = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    render(<HealthRecords />);
+    await userEvent.click(screen.getByRole("button", { name: /print lab history from/i }));
+
+    expect(screen.getByRole("region", { name: /printable lab history/i })).toBeTruthy();
+    const printableRegion = screen.getByRole("region", {
+      name: /printable lab history/i,
+    });
+    expect(within(printableRegion).getByText("Printable summary")).toBeTruthy();
+    expect(within(printableRegion).getByText("Glucose")).toBeTruthy();
+    expect(printMock).toHaveBeenCalledTimes(1);
+
+    act(() => { window.dispatchEvent(new Event("afterprint")); });
+    expect(screen.queryByRole("region", { name: /printable lab history/i })).toBeNull();
+    expect(rafMock).toHaveBeenCalled();
+    expect(cancelRafMock).toHaveBeenCalled();
+  });
+
+  it("unsubscribes the live listener when the component unmounts", () => {
+    const unsubscribe = vi.fn();
+    mocks.firestoreOnSnapshot.mockImplementation(() => unsubscribe);
+
+    const { unmount } = render(<HealthRecords />);
+    unmount();
+
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports subscription errors with a destructive toast", () => {
+    mocks.firestoreOnSnapshot.mockImplementation((_query: unknown, _onNext: unknown, onError: (error: Error) => void) => {
+      onError(new Error("permission-denied"));
+      return vi.fn();
+    });
+
+    render(<HealthRecords />);
+
+    expect(lastToast()).toMatchObject({
+      title: "Could not load lab history",
+      variant: "destructive",
+    });
+  });
+
+  it("deletes the record using the current user's collection path", async () => {
+    mocks.firestoreOnSnapshot.mockImplementation((_query: unknown, onNext: (snapshot: { docs: unknown[] }) => void) => {
+      onNext({ docs: [sampleDoc("record-delete", { analysisDate: "2026-12-20", summary: "Delete me", values: [], userId: "test-user-123" })] });
+      return vi.fn();
+    });
+
+    render(<HealthRecords />);
+    await userEvent.click(screen.getByRole("button", { name: /delete lab history from/i }));
+
+    expect(mocks.firestoreDoc).toHaveBeenCalledWith(firebaseMocks.db, "users", "test-user-123", "labHistory", "record-delete");
+    expect(mocks.firestoreDeleteDoc).toHaveBeenCalledTimes(1);
+    expect(lastToast().title).toBe("History entry deleted");
+  });
+
+  it("shows a destructive toast when deleting a record fails", async () => {
+    mocks.firestoreOnSnapshot.mockImplementation((_query: unknown, onNext: (snapshot: { docs: unknown[] }) => void) => {
+      onNext({ docs: [sampleDoc("record-delete", { analysisDate: "2026-12-20", summary: "Delete me", values: [], userId: "test-user-123" })] });
+      return vi.fn();
+    });
+    mocks.firestoreDeleteDoc.mockRejectedValue(new Error("permission-denied"));
+
+    render(<HealthRecords />);
+    await userEvent.click(screen.getByRole("button", { name: /delete lab history from/i }));
+
+    expect(lastToast()).toMatchObject({ title: "Could not delete entry", variant: "destructive" });
+  });
+
+  it("does not create a user-scoped query when signed out and clears history", () => {
+    firebaseMocks.user = null;
+    render(<HealthRecords />);
+
+    expect(mocks.firestoreCollection).not.toHaveBeenCalled();
+    expect(screen.getByText(/no saved lab history yet/i)).toBeTruthy();
   });
 });

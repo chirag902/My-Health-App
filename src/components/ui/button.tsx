@@ -9,7 +9,8 @@ const buttonVariants = cva(
   [
     "inline-flex items-center justify-center gap-2 whitespace-nowrap",
     "rounded-md text-sm font-medium",
-    "ring-offset-background transition-colors",
+    "ring-offset-background transition-[color,background-color,border-color,opacity,transform] duration-150 ease-out",
+    "active:scale-[0.98] motion-reduce:active:scale-100",
     "cursor-pointer",
     "focus-visible:outline-none focus-visible:ring-2",
     "focus-visible:ring-ring focus-visible:ring-offset-2",

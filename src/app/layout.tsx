@@ -1,5 +1,10 @@
 
-// src/app/layout.tsx
+/**
+ * src/app/layout.tsx
+ *
+ * MyHealthApp — Pine & Marigold
+ * Root layout, typography, global metadata, viewport, and providers.
+ */
 
 import type { Metadata, Viewport } from "next";
 
@@ -9,7 +14,6 @@ import RootProvider from "@/components/root-provider";
 import { FirebaseClientProvider } from "@/firebase";
 import { FirebaseErrorListener } from "@/components/FirebaseErrorListener";
 import OfflineBanner from "@/components/offline-banner";
-import { siteConfig } from "@/lib/site";
 
 import {
   Bricolage_Grotesque,
@@ -35,8 +39,7 @@ const body = Figtree({
   display: "swap",
 });
 
-/* Hindi fallback — not preloaded on every page.
-   Used when Devanagari characters are actually rendered. */
+/* Hindi fallback — not preloaded on every page. */
 const deva = Noto_Sans_Devanagari({
   subsets: ["devanagari"],
   variable: "--font-deva",
@@ -45,47 +48,84 @@ const deva = Noto_Sans_Devanagari({
 });
 
 /* ============================================================
-   SEO METADATA
-   Existing metadata preserved.
+   GLOBAL SEO METADATA
    ============================================================ */
 
+const siteUrl = "https://my-health-app-drab.vercel.app";
+const siteName = "MyHealthApp";
+
+const siteTitle = "MyHealthApp — AI Health Companion";
+
+const siteDescription =
+  "AI-assisted symptom guidance, lab report insights, and wellness support to help you better understand your health.";
+
+const socialImage = "/og-image.png";
+
 export const metadata: Metadata = {
-  title: "MyHealthApp — AI Health Companion",
+  metadataBase: new URL(siteUrl),
 
-  description:
-    "AI-powered symptom triage, habit tracking, and wellness guidance for Indian users.",
+  applicationName: siteName,
 
-  openGraph: {
-    title: "MyHealthApp — AI Health Companion",
+  title: {
+    default: siteTitle,
+    template: "%s | MyHealthApp",
+  },
 
-    description:
-      "AI-powered symptom triage, habit tracking, and wellness guidance for Indian users.",
+  description: siteDescription,
 
-    url: "https://my-health-app-drab.vercel.app/",
-
-    siteName: "MyHealthApp",
-
-    images: [
+  icons: {
+    icon: [
       {
-        url: "https://my-health-app-drab.vercel.app/og-image.png",
-        width: 1200,
-        height: 630,
+        url: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        url: "/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
       },
     ],
+    apple: "/apple-touch-icon.png",
+  },
 
+  openGraph: {
+    title: siteTitle,
+    description: siteDescription,
+    siteName,
+    images: [
+      {
+        url: socialImage,
+        width: 1200,
+        height: 630,
+        alt: "MyHealthApp — AI Health Companion",
+      },
+    ],
     locale: "en_IN",
     type: "website",
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    title: siteTitle,
+    description: siteDescription,
+    images: [
+      {
+        url: socialImage,
+        alt: "MyHealthApp — AI Health Companion",
+      },
+    ],
   },
 };
 
 /* ============================================================
    VIEWPORT
-   Theme colors updated to Pine & Marigold surfaces.
    ============================================================ */
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 
   colorScheme: "light dark",
 
@@ -112,13 +152,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en-IN" suppressHydrationWarning>
-     <body
-  className={`${display.variable} ${body.variable} ${deva.variable} min-h-screen bg-background font-body text-foreground antialiased`}
->
+      <body
+        className={`${display.variable} ${body.variable} ${deva.variable} min-h-screen min-h-svh bg-background font-body text-foreground antialiased`}
+      >
         <OfflineBanner />
 
-        {/* Keyboard users can jump past the header.
-            Each page's <main> needs id="main-content". */}
+        {/* Keyboard accessibility: skip directly to main content. */}
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring"

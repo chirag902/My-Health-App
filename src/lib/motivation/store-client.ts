@@ -1,35 +1,66 @@
+
 "use client";
 
-import { auth, db } from "@/lib/firebase"; // ⚠️ VERIFY: adjust path/exports to your actual init file
+import { auth, db } from "@/lib/firebase";
+import { getIndiaDateKey } from "@/lib/date-utils";
+
 import {
-  doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs, serverTimestamp,
+  doc,
+  getDoc,
+  setDoc,
+  collection,
+  query,
+  orderBy,
+  limit,
+  getDocs,
+  serverTimestamp,
 } from "firebase/firestore";
 
-// store-client.ts — add source to the interface
 export interface MotivationRecord {
   message: string;
   theme: string;
   date: string;
-  source: "ai" | "fallback"; // add this
+  source: "ai" | "fallback";
 }
 
 const LOCAL_HISTORY_KEY = "motivation_history_v1";
 const HISTORY_LIMIT = 20;
 
 function todayStr(): string {
-  return new Date().toISOString().slice(0, 10); // UTC date boundary — see assumptions note
+  return getIndiaDateKey();
 }
 
 function localHistory(): MotivationRecord[] {
   try {
-    return JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || "[]");
+    const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
+
+    if (!raw) {
+      return [];
+    }
+
+    const parsed: unknown = JSON.parse(raw);
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed as MotivationRecord[];
   } catch {
     return [];
   }
 }
 
-function saveLocalHistory(records: MotivationRecord[]) {
-  localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(records.slice(0, HISTORY_LIMIT)));
+function saveLocalHistory(
+  records: MotivationRecord[]
+): void {
+  try {
+    localStorage.setItem(
+      LOCAL_HISTORY_KEY,
+      JSON.stringify(records.slice(0, HISTORY_LIMIT))
+    );
+  } catch {
+    // Local storage may be unavailable or full.
+  }
 }
 
 export async function getTodayAndHistory(): Promise<{
@@ -42,31 +73,74 @@ export async function getTodayAndHistory(): Promise<{
 
   if (!uid) {
     const history = localHistory();
-    const today = history.find((h) => h.date === date) ?? null;
-    return { today, history, uid: null };
+
+    const today =
+      history.find((record) => record.date === date) ?? null;
+
+    return {
+      today,
+      history,
+      uid: null,
+    };
   }
 
-  const todayRef = doc(db, "users", uid, "motivation", date);
-  const todaySnap = await getDoc(todayRef);
-  const today = todaySnap.exists() ? (todaySnap.data() as MotivationRecord) : null;
+  const todayRef = doc(
+    db,
+    "users",
+    uid,
+    "motivation",
+    date
+  );
 
-  const q = query(
+  const todaySnap = await getDoc(todayRef);
+
+  const today = todaySnap.exists()
+    ? (todaySnap.data() as MotivationRecord)
+    : null;
+
+  const historyQuery = query(
     collection(db, "users", uid, "motivation"),
     orderBy("date", "desc"),
     limit(HISTORY_LIMIT)
   );
-  const snap = await getDocs(q);
-  const history = snap.docs.map((d) => d.data() as MotivationRecord);
 
-  return { today, history, uid };
+  const historySnapshot = await getDocs(historyQuery);
+
+  const history = historySnapshot.docs.map(
+    (document) => document.data() as MotivationRecord
+  );
+
+  return {
+    today,
+    history,
+    uid,
+  };
 }
 
-export async function saveToday(record: MotivationRecord, uid: string | null) {
+export async function saveToday(
+  record: MotivationRecord,
+  uid: string | null
+): Promise<void> {
   if (!uid) {
-    const history = localHistory().filter((h) => h.date !== record.date);
+    const history = localHistory().filter(
+      (item) => item.date !== record.date
+    );
+
     saveLocalHistory([record, ...history]);
+
     return;
   }
-  const ref = doc(db, "users", uid, "motivation", record.date);
-  await setDoc(ref, { ...record, createdAt: serverTimestamp() });
+
+  const recordRef = doc(
+    db,
+    "users",
+    uid,
+    "motivation",
+    record.date
+  );
+
+  await setDoc(recordRef, {
+    ...record,
+    createdAt: serverTimestamp(),
+  });
 }

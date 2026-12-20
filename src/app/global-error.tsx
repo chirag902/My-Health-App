@@ -23,7 +23,7 @@ export default function GlobalError({
   return (
     <html lang="en-IN">
       <body className="min-h-screen bg-background text-foreground antialiased">
-        <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+        <main id="main-content" className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
           <h1 className="text-3xl font-bold tracking-tight">Something went wrong</h1>
           <p className="max-w-md text-muted-foreground">
             The app hit an unexpected problem. Please try again.

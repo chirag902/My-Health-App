@@ -1,12 +1,9 @@
 import Image from "next/image";
-import Link from "next/link";
-import { CalendarCheck2, MapPin, Star, Video } from "lucide-react";
 
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-
 import type { Doctor } from "@/lib/types";
+import { IS_MOCK_DIRECTORY } from "@/lib/mock-doctors";
 
 interface DoctorCardProps {
   doctor: Doctor;
@@ -21,105 +18,76 @@ function getDoctorInitials(name: string): string {
     .join("");
 }
 
-function getRatingLabel(rating: number): string {
-  if (rating >= 4.5) return "Excellent";
-  if (rating >= 4) return "Very good";
-  if (rating >= 3) return "Good";
-  return "Rated";
+/** Keep the source-provided title, but collapse accidental repeated prefixes. */
+function normalizeDoctorName(name: string): string {
+  return name.trim().replace(/^(?:Dr\.?\s*){2,}/i, "Dr. ");
 }
 
 export default function DoctorCard({ doctor }: DoctorCardProps) {
-  const safeRating = Number.isFinite(doctor.rating) ? Math.max(0, Math.min(5, doctor.rating)) : 0;
-  const safeReviews = Number.isFinite(doctor.reviews) ? Math.max(0, doctor.reviews) : 0;
-  const ratingLabel = getRatingLabel(safeRating);
-  const ratingText = safeRating.toFixed(1);
-  const initials = getDoctorInitials(doctor.name);
-
-  // Bridge: prefer explicit flag; fall back to old location-string convention
-  // only until `availableOnline` is backfilled on all doctor records.
-  const isOnline = doctor.availableOnline ?? doctor.location === "Online Only";
-
-  const dataAiHint = doctor.name.trim().split(/\s+/).slice(0, 2).join(" ").toLowerCase();
+  const displayName = normalizeDoctorName(doctor.name);
+  const initials = getDoctorInitials(displayName.replace(/^Dr\.?\s*/i, ""));
+  const dataAiHint = displayName.trim().split(/\s+/).slice(0, 2).join(" ").toLowerCase();
 
   return (
-    <Card className="group flex h-full flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-within:ring-2 focus-within:ring-primary/30">
+    <Card className="group flex h-full flex-col overflow-hidden motion-surface hover:-translate-y-px hover:shadow-md focus-within:ring-2 focus-within:ring-primary/30">
       <CardHeader className="flex-row items-start gap-4 pb-4">
         <div className="relative shrink-0">
           {doctor.avatar ? (
             <Image
               src={doctor.avatar}
-              alt={`Dr. ${doctor.name}`}
+              alt={`Profile image of ${displayName}`}
               width={80}
               height={80}
               sizes="80px"
-              className="h-20 w-20 rounded-full border-2 border-primary/20 object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+              className="h-20 w-20 rounded-full border-2 border-primary/20 object-cover transition-transform motion-duration-base ease-out group-hover:scale-[1.02]"
               data-ai-hint={`professional portrait ${dataAiHint}`}
             />
           ) : (
             <div
               className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-primary/20 bg-primary/10 text-lg font-semibold text-primary"
-              aria-label={`Profile placeholder for Dr. ${doctor.name}`}
+              aria-label={`Profile placeholder for ${displayName}`}
             >
               {initials}
             </div>
           )}
-
-          <span
-            className="absolute bottom-0 right-0 h-4 w-4 rounded-full border-2 border-background bg-emerald-500"
-            title="Available online"
-            aria-label="Available online"
-          />
         </div>
 
         <div className="min-w-0 flex-1">
-        
-<h3 className="line-clamp-2 text-lg font-bold tracking-tight">Dr. {doctor.name}</h3>
+          <h3 className="line-clamp-2 text-lg font-bold tracking-tight">{displayName}</h3>
           <p className="mt-0.5 text-sm font-medium text-primary">{doctor.specialty}</p>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">{doctor.location}</span>
-          </div>
+          <p className="mt-2 text-xs text-muted-foreground">{doctor.location}</p>
         </div>
       </CardHeader>
 
-      <CardContent className="flex flex-1 flex-col">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <Badge
-            variant="secondary"
-            className="gap-1.5 px-2.5 py-1"
-            aria-label={`${ratingText} out of 5 rating from ${safeReviews} reviews`}
-          >
-            <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" aria-hidden="true" />
-            <span className="font-semibold">{ratingText}</span>
-            <span className="text-muted-foreground">({safeReviews})</span>
-          </Badge>
-
-          <span className="text-xs text-muted-foreground">{ratingLabel}</span>
-
-          {isOnline && (
-            <Badge variant="outline" className="ml-auto gap-1 text-xs">
-              <Video className="h-3 w-3" aria-hidden="true" />
-              Online
-            </Badge>
-          )}
-        </div>
+      <CardContent className="flex flex-1 flex-col gap-3">
+        {IS_MOCK_DIRECTORY ? (
+          <Badge variant="secondary" className="w-fit">Demo profile</Badge>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {Number.isFinite(doctor.rating) && doctor.rating > 0 && (
+              <Badge variant="secondary">
+                {doctor.rating.toFixed(1)} / 5 ({Math.max(0, doctor.reviews)} reviews)
+              </Badge>
+            )}
+            {doctor.availableOnline && <Badge variant="outline">Online consultation</Badge>}
+          </div>
+        )}
 
         <p className="line-clamp-3 text-sm leading-6 text-muted-foreground">
-          {doctor.bio || "Bio not available."}
+          {doctor.bio || "Profile description not available."}
         </p>
-
-        <div className="flex-1" />
       </CardContent>
 
-      <CardFooter className="flex-col gap-2 border-t bg-muted/20 pt-4">
-        <Button type="button" className="w-full" aria-label={`Book an appointment with Dr. ${doctor.name}`} asChild>
-          {/* ⚠️ VERIFY: route doesn't exist yet in your app — create it or point to your real booking flow */}
-          <Link href={`/doctor/${doctor.id}/book`}>
-            <CalendarCheck2 className="mr-2 h-4 w-4" aria-hidden="true" />
-            Book Appointment
-          </Link>
-        </Button>
-        <p className="text-center text-[11px] text-muted-foreground">Appointment availability may vary</p>
+      <CardFooter className="border-t bg-muted/20 pt-4">
+        {IS_MOCK_DIRECTORY ? (
+          <p className="text-center text-xs leading-5 text-muted-foreground">
+            Demonstration data only. This is not a real healthcare professional, and appointment booking is not available.
+          </p>
+        ) : (
+          <p className="text-center text-xs text-muted-foreground">
+            Contact and booking details will be shown when verified provider records are connected.
+          </p>
+        )}
       </CardFooter>
     </Card>
   );

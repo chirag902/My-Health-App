@@ -88,10 +88,20 @@ export default {
           foreground: "hsl(var(--accent-foreground))",
         },
 
-        /* Signature Marigold brand color. */
+        /* Brand and signature accent. */
+        brand: {
+          DEFAULT: "hsl(var(--brand))",
+          foreground: "hsl(var(--brand-foreground))",
+        },
         "brand-accent": {
           DEFAULT: "hsl(var(--brand-accent))",
           foreground: "hsl(var(--brand-accent-foreground))",
+          strong: "hsl(var(--brand-accent-text))",
+        },
+        surface: {
+          DEFAULT: "hsl(var(--surface))",
+          subtle: "hsl(var(--surface-subtle))",
+          raised: "hsl(var(--surface-raised))",
         },
 
         /* Healthcare semantic colors. */
@@ -152,6 +162,11 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+      },
+
+      boxShadow: {
+        card: "var(--shadow-card)",
+        popover: "var(--shadow-popover)",
       },
 
       /* --------------------------------------------------------

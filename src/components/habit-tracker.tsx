@@ -5,10 +5,10 @@ import {
   arrayUnion, collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc, updateDoc,
 } from "firebase/firestore";
 import {
-  differenceInCalendarDays, format, isToday, parseISO, subDays,
+  format, isToday, subDays,
 } from "date-fns";
 import {
-  Bed, BookOpen, Brain, Check, Dumbbell, Flame, Footprints, HeartPulse,
+  Bed, BookOpen, Brain, Check, Dumbbell, Footprints, HeartPulse,
   Loader2, Moon, Plus, Salad, Smartphone, Trash2,
 } from "lucide-react";
 
@@ -113,30 +113,7 @@ const getFirestoreCompletions = (value: unknown): string[] => {
   return value.filter((item): item is string => typeof item === "string");
 };
 
-const calculateStreak = (completions: string[]): number => {
-  if (completions.length === 0) return 0;
-  const uniqueDates = Array.from(new Set(completions)).filter(Boolean).sort((a, b) => b.localeCompare(a));
-  if (uniqueDates.length === 0) return 0;
 
-  const today = new Date();
-  const latestDate = parseISO(uniqueDates[0]);
-  const daysSinceLatest = differenceInCalendarDays(today, latestDate);
-  if (daysSinceLatest > 1 || daysSinceLatest < 0) return 0;
-
-  let streak = 0;
-  let expectedDate = latestDate;
-  for (const dateString of uniqueDates) {
-    const date = parseISO(dateString);
-    const diff = differenceInCalendarDays(expectedDate, date);
-    if (diff === 0) {
-      streak += 1;
-      expectedDate = subDays(expectedDate, 1);
-    } else if (diff > 0) {
-      break;
-    }
-  }
-  return streak;
-};
 
 /* -------------------------------------------------------------------------- */
 /* Weekly Overview                                                            */
@@ -157,10 +134,10 @@ function WeekdayIndicator({ habits, last7Days }: { habits: Habit[]; last7Days: D
   }, [habits, last7Days, allHabitsCount]);
 
   return (
-    <Card className="mb-6">
-      <CardHeader><CardTitle className="text-lg">Weekly Overview</CardTitle></CardHeader>
+    <Card className="mb-6 overflow-hidden border-border/80 shadow-sm">
+      <CardHeader className="pb-3"><div className="flex items-center justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Your rhythm</p><CardTitle className="mt-1 text-lg">Weekly overview</CardTitle></div><span className="rounded-full bg-primary/8 px-3 py-1 text-xs font-medium text-primary">Last 7 days</span></div></CardHeader>
       <CardContent>
-        <div className="grid grid-cols-7 gap-2" aria-label="Habit completion for the last seven days">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-3" aria-label="Habit completion for the last seven days">
           {weeklyData.map(({ day, dayKey, completedCount, ratio }) => {
             const isCurrentDay = isToday(day);
             let backgroundClass = "bg-muted";
@@ -173,7 +150,7 @@ function WeekdayIndicator({ habits, last7Days }: { habits: Habit[]; last7Days: D
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="flex min-w-0 flex-col items-center gap-2 rounded-md p-1 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary"
+                    className="flex min-w-0 flex-col items-center gap-2 rounded-xl p-2 outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-primary"
                     aria-label={`${format(day, "MMM d")}: ${completedCount} of ${allHabitsCount} habits completed`}
                   >
                     <div className={cn("flex h-8 w-8 items-center justify-center rounded-full transition-colors", backgroundClass, isCurrentDay && "ring-2 ring-primary ring-offset-2 ring-offset-background")}>
@@ -279,13 +256,42 @@ const [loadFailed, setLoadFailed] = useState(false);
 
   const [todayKey, setTodayKey] = useState(getTodayKey());
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const current = getTodayKey();
-      setTodayKey((prev) => (prev === current ? prev : current));
-    }, DAY_CHECK_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, []);
+  
+useEffect(() => {
+  const refreshTodayKey = () => {
+    const current = getTodayKey();
+
+    setTodayKey((previous) =>
+      previous === current ? previous : current
+    );
+  };
+
+  // Check immediately when the component mounts.
+  refreshTodayKey();
+
+  // Periodic check while the page is open.
+  const interval = setInterval(
+    refreshTodayKey,
+    DAY_CHECK_INTERVAL_MS
+  );
+
+  // Refresh immediately when the user returns to the tab.
+  window.addEventListener("focus", refreshTodayKey);
+  document.addEventListener(
+    "visibilitychange",
+    refreshTodayKey
+  );
+
+  return () => {
+    clearInterval(interval);
+    window.removeEventListener("focus", refreshTodayKey);
+    document.removeEventListener(
+      "visibilitychange",
+      refreshTodayKey
+    );
+  };
+}, []);
+
 
   const last7Days = useMemo(() => {
     void todayKey;
@@ -499,15 +505,18 @@ setIsLoadingHabits(false);
          
 <div className="grid gap-6 lg:grid-cols-2">
             {normalizedHabits.map((habit) => {
-              const streak = calculateStreak(habit.completions);
               const completionSet = completionSets.get(habit.id) ?? new Set<string>();
+              const completedDaysThisWeek = last7Days.reduce(
+                (count, day) => count + (completionSet.has(getDayKey(day)) ? 1 : 0),
+                0
+              );
               const isCompletedToday = completionSet.has(todayKey);
               const isSaving = savingHabitId === habit.id;
               const isDeleting = deletingHabitId === habit.id;
               const Icon = ICON_MAP[habit.iconType];
 
               return (
-                <Card key={habit.id} className="flex h-full flex-col shadow-sm transition-shadow duration-200 hover:shadow-md">
+                <Card key={habit.id} className="group flex h-full flex-col border-border/80 shadow-sm transition-colors duration-150 hover:border-primary/30">
                   
 <CardHeader className="flex-col gap-2 pb-2">
   <CardTitle className="flex items-start gap-3 text-lg font-semibold">
@@ -515,9 +524,8 @@ setIsLoadingHabits(false);
     <span className="line-clamp-2 min-w-0">{habit.name}</span>
   </CardTitle>
   <div className="flex items-center justify-between">
-    <div className="flex items-center gap-1.5 text-sm font-bold text-amber-500" aria-label={`${streak} day streak`}>
-      <Flame className="h-5 w-5" aria-hidden="true" />
-      <span>{streak} day{streak === 1 ? "" : "s"}</span>
+    <div className="rounded-full border border-border bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground" aria-label={`${completedDaysThisWeek} of 7 days completed this week`}>
+      {completedDaysThisWeek} of 7 days this week
     </div>
     <ConfirmDialog
   trigger={
@@ -547,7 +555,7 @@ setIsLoadingHabits(false);
                   <CardContent className="flex flex-1 flex-col justify-end">
                     <Button
                       type="button"
-                      className="mt-4 w-full"
+                      className="mt-4 h-11 w-full"
                       onClick={() => void handleComplete(habit.id, habit.name)}
                       disabled={isCompletedToday || isSaving}
                       variant={isCompletedToday ? "secondary" : "default"}
@@ -563,7 +571,7 @@ setIsLoadingHabits(false);
                     </Button>
                   </CardContent>
 
-                  <CardFooter className="justify-center gap-2 p-4 pt-2">
+                  <CardFooter className="justify-center gap-2 border-t border-border/60 p-4 pt-3">
                     {last7Days.map((day) => {
                       const dayKey = getDayKey(day);
                       const completed = completionSet.has(dayKey);

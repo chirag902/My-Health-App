@@ -33,26 +33,59 @@ const LOCALE_LABELS: Record<string, string> = {
 const localeLabel = (locale: string) => LOCALE_LABELS[locale] ?? "English";
 
 // ⚠️ VERIFY by a native speaker before launch.
-const EMERGENCY_COPY: Record<string, { mentalReason: string; mentalAction: string; medicalReason: string; medicalAction: string }> = {
+
+const EMERGENCY_COPY: Record<
+  string,
+  {
+    mentalReason: string;
+    mentalAction: string;
+    medicalReason: string;
+    medicalAction: string;
+  }
+> = {
   "en-IN": {
-    mentalReason: "What you wrote suggests you may be in serious distress. Talking to someone right now matters more than anything else.",
-    mentalAction: `Call Tele-MANAS ${TELE_MANAS} (free, 24x7) or ${EMERGENCY} now. Tell a family member or friend how you feel and do not stay alone.`,
-    medicalReason: "Your message mentions symptoms that can signal a medical emergency.",
-    medicalAction: `Call ${EMERGENCY} or go to the nearest emergency department now. Do not drive yourself.`,
+    mentalReason:
+      "Your message contains a possible sign of serious emotional distress. MyHealthApp cannot reliably assess your immediate safety or rule out an emergency.",
+
+    mentalAction:
+      `If you may hurt yourself or are in immediate danger, call ${EMERGENCY} now or go to the nearest emergency department. You can also call Tele-MANAS at ${TELE_MANAS} for mental health support. If possible, tell someone you trust and ask them to stay with you.`,
+
+    medicalReason:
+      "Your message mentions symptoms that may indicate a medical emergency. MyHealthApp cannot reliably determine whether an emergency is present or rule one out.",
+
+    medicalAction:
+      `Call ${EMERGENCY} now or go to the nearest emergency department. Do not drive yourself if you may be seriously unwell.`,
   },
+
   "hi-IN": {
-    mentalReason: "आपने जो लिखा है उससे लगता है कि आप गंभीर परेशानी में हैं। अभी किसी से बात करना सबसे ज़रूरी है।",
-    mentalAction: `अभी Tele-MANAS ${TELE_MANAS} (मुफ़्त, 24x7) या ${EMERGENCY} पर कॉल करें। अपने परिवार या किसी दोस्त को बताएं कि आप कैसा महसूस कर रहे हैं, अकेले न रहें।`,
-    medicalReason: "आपके लक्षण एक मेडिकल इमरजेंसी के संकेत हो सकते हैं।",
-    medicalAction: `अभी ${EMERGENCY} पर कॉल करें या नज़दीकी अस्पताल जाएं। खुद गाड़ी न चलाएं।`,
+    mentalReason:
+      "आपके संदेश में गंभीर मानसिक परेशानी का संभावित संकेत है। MyHealthApp आपकी तत्काल सुरक्षा का भरोसेमंद आकलन नहीं कर सकता और न ही किसी आपात स्थिति को पूरी तरह नकार सकता है।",
+
+    mentalAction:
+      `अगर आपको खुद को नुकसान पहुँचाने का डर है या आप तत्काल खतरे में हैं, तो अभी ${EMERGENCY} पर कॉल करें या नज़दीकी इमरजेंसी विभाग जाएँ। मानसिक स्वास्थ्य सहायता के लिए Tele-MANAS ${TELE_MANAS} पर भी कॉल कर सकते हैं। संभव हो तो किसी भरोसेमंद व्यक्ति को बताएं और उन्हें अपने साथ रहने के लिए कहें।`,
+
+    medicalReason:
+      "आपके संदेश में ऐसे लक्षण हैं जो मेडिकल इमरजेंसी का संकेत हो सकते हैं। MyHealthApp यह भरोसेमंद तरीके से तय नहीं कर सकता कि इमरजेंसी है या नहीं, और उसे पूरी तरह नकार भी नहीं सकता।",
+
+    medicalAction:
+      `अभी ${EMERGENCY} पर कॉल करें या नज़दीकी अस्पताल के इमरजेंसी विभाग जाएँ। गंभीर परेशानी होने पर खुद गाड़ी न चलाएँ।`,
   },
+
   "hi-Latn-IN": {
-    mentalReason: "Jo aapne likha hai usse lagta hai ki aap bahut mushkil waqt se guzar rahe hain. Abhi kisi se baat karna sabse zaroori hai.",
-    mentalAction: `Abhi Tele-MANAS ${TELE_MANAS} (free, 24x7) ya ${EMERGENCY} par call karein. Family ya kisi dost ko batayein aap kaisa feel kar rahe hain, akele mat rahein.`,
-    medicalReason: "Aapke symptoms ek medical emergency ho sakte hain.",
-    medicalAction: `Abhi ${EMERGENCY} par call karein ya sabse nazdeeki hospital jaayein. Khud gaadi mat chalayein.`,
+    mentalReason:
+      "Aapke message mein serious emotional distress ka possible signal hai. MyHealthApp aapki immediate safety ka reliable assessment nahi kar sakta aur emergency ko rule out nahi kar sakta.",
+
+    mentalAction:
+      `Agar aapko khud ko nuksan pahunchane ka dar hai ya aap immediate danger mein hain, toh abhi ${EMERGENCY} par call karein ya nearest emergency department jaayein. Mental health support ke liye Tele-MANAS ${TELE_MANAS} par bhi call kar sakte hain. Mumkin ho toh kisi trusted person ko batayein aur unse apne saath rehne ko kahein.`,
+
+    medicalReason:
+      "Aapke message mein aise symptoms hain jo medical emergency ka signal ho sakte hain. MyHealthApp emergency ka reliable assessment nahi kar sakta aur use rule out nahi kar sakta.",
+
+    medicalAction:
+      `Abhi ${EMERGENCY} par call karein ya nearest hospital ke emergency department jaayein. Agar aap seriously unwell hain toh khud drive na karein.`,
   },
 };
+
 const RANK: Record<DiagnosisResult["urgency"], number> = { "self-care": 0, routine: 1, soon: 2, urgent: 3, emergency: 4 };
 const ageOf = (age?: string): number | null => { const n = Number(age); return Number.isFinite(n) ? n : null; };
 
@@ -279,7 +312,11 @@ export interface AssessFailure {
     const userTurns = history.filter((m) => m.role === "user").length;
     const allowFollowUp = mode === "detailed" && userTurns <= MAX_FOLLOWUP_USER_TURNS;
     const prompt = buildPrompt(mode, history, profile, allowFollowUp, locale, recentHistory);
-    const opts = { system: SYSTEM_RULES, grounded: true, includeDomains: TRUSTED_DOMAINS, deadlineAt: started + AI_DEADLINE_MS };
+    const opts = {
+      system: SYSTEM_RULES,
+      grounded: false,
+      deadlineAt: started + AI_DEADLINE_MS
+    };
   
     try {
       for (let attempt = 0; attempt < 2; attempt++) {

@@ -90,7 +90,7 @@ function FeedbackWidget({ mode, urgency }: { mode: DiagnosisMode; urgency: Urgen
   };
 
   return (
-    <div className="space-y-1.5 text-xs">
+    <div className="space-y-2 rounded-xl border border-border/70 bg-muted/20 p-3 text-xs">
       <p className="text-muted-foreground">Was the urgency level right?</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" disabled={busy} onClick={() => send("too_low")}>Too low</Button>
@@ -154,10 +154,10 @@ export default function DiagnosisResults({
     <div className="space-y-4 text-sm">
       
       {urgency && (
-        <Alert variant={urgency.severe ? "destructive" : "default"}>
-          <ShieldAlert className="h-4 w-4" />
-          <AlertTitle>{urgency.label}</AlertTitle>
-          <AlertDescription>
+        <Alert variant={urgency.severe ? "destructive" : "default"} className="rounded-2xl border p-4 shadow-sm [&>svg]:mt-0.5">
+          <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+          <AlertTitle className="text-sm font-semibold leading-snug">{urgency.label}</AlertTitle>
+          <AlertDescription className="mt-1 space-y-1.5 text-sm leading-relaxed">
             {diagnosis.urgencyReason}
             {urgency.severe && (
               <a
@@ -172,41 +172,41 @@ export default function DiagnosisResults({
       )}
 
       {redFlags.length > 0 && (
-        <Card>
-          <CardHeader className="p-4 pb-2">
+        <Card className="overflow-hidden rounded-2xl border-destructive/25 shadow-sm">
+          <CardHeader className="p-4 pb-2 sm:px-5 sm:pt-5">
             <CardTitle className="flex items-center gap-2 text-base">
               <ShieldAlert className="h-5 w-5 text-destructive" />
               Go to a hospital immediately if
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-4 pt-0">
+          <CardContent className="p-4 pt-0 sm:px-5 sm:pb-5">
             <Bullets items={redFlags} />
           </CardContent>
         </Card>
       )}
       {possible.length > 0 && (
-  <Card>
-    <CardHeader className="p-4 pb-2">
+  <Card className="overflow-hidden rounded-2xl border-border/80 shadow-sm">
+    <CardHeader className="p-4 pb-2 sm:px-5 sm:pt-5">
       <CardTitle className="flex items-center gap-2 text-base">
         <Stethoscope className="h-5 w-5 text-primary" />
         Most likely explanations
       </CardTitle>
     </CardHeader>
-    <CardContent className="flex flex-wrap gap-2 p-4 pt-0">
+    <CardContent className="flex flex-wrap gap-2 p-4 pt-0 sm:px-5 sm:pb-5">
       {possible.map((c, i) => <Badge key={`pc-${i}`}>{c}</Badge>)}
     </CardContent>
   </Card>
 )}
 
       {physical.length > 0 && (
-        <Card>
-          <CardHeader className="p-4 pb-2">
+        <Card className="overflow-hidden rounded-2xl border-border/80 shadow-sm">
+          <CardHeader className="p-4 pb-2 sm:px-5 sm:pt-5">
             <CardTitle className="flex items-center gap-2 text-base">
               <Heart className="h-5 w-5 text-destructive" />
               Possible physical causes
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2 p-4 pt-0">
+          <CardContent className="flex flex-wrap gap-2 p-4 pt-0 sm:px-5 sm:pb-5">
             {physical.map((c, i) => (
               <Badge key={`p-${i}`} variant="outline">
                 {c}
@@ -217,14 +217,14 @@ export default function DiagnosisResults({
       )}
 
       {mental.length > 0 && (
-        <Card>
-          <CardHeader className="p-4 pb-2">
+        <Card className="overflow-hidden rounded-2xl border-border/80 shadow-sm">
+          <CardHeader className="p-4 pb-2 sm:px-5 sm:pt-5">
             <CardTitle className="flex items-center gap-2 text-base">
               <BrainCircuit className="h-5 w-5 text-primary" />
               Emotional wellbeing patterns to discuss
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 p-4 pt-0">
+          <CardContent className="space-y-3 p-4 pt-0 sm:px-5 sm:pb-5">
             <div className="flex flex-wrap gap-2">
               {mental.map((c, i) => (
                 <Badge key={`m-${i}`} variant="secondary">
@@ -253,11 +253,11 @@ export default function DiagnosisResults({
       )}
 
       {notes.length > 0 && (
-        <Card>
-          <CardHeader className="p-4 pb-2">
+        <Card className="overflow-hidden rounded-2xl border-border/80 shadow-sm">
+          <CardHeader className="p-4 pb-2 sm:px-5 sm:pt-5">
             <CardTitle className="text-base">Based on your profile</CardTitle>
           </CardHeader>
-          <CardContent className="p-4 pt-0">
+          <CardContent className="p-4 pt-0 sm:px-5 sm:pb-5">
             <Bullets items={notes} />
           </CardContent>
         </Card>
@@ -267,7 +267,7 @@ export default function DiagnosisResults({
         <Accordion
           type="multiple"
           defaultValue={wellness.map((w) => w.key)}
-          className="w-full"
+          className="w-full rounded-2xl border border-border/80 bg-card px-4 shadow-sm sm:px-5"
         >
           {wellness.map(({ key, title, Icon, items }) => (
             <AccordionItem key={key} value={key}>
@@ -286,20 +286,20 @@ export default function DiagnosisResults({
       )}
 
       {(diagnosis.whenToSeeDoctor || specialty || questions.length > 0) && (
-        <Card>
-          <CardHeader className="p-4 pb-2">
+        <Card className="overflow-hidden rounded-2xl border-border/80 shadow-sm">
+          <CardHeader className="p-4 pb-2 sm:px-5 sm:pt-5">
             <CardTitle className="flex items-center gap-2 text-base">
               <Stethoscope className="h-5 w-5 text-primary" />
               Next step
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 p-4 pt-0">
+          <CardContent className="space-y-4 p-4 pt-0 sm:px-5 sm:pb-5">
             {diagnosis.whenToSeeDoctor && (
               <p className="text-muted-foreground">{diagnosis.whenToSeeDoctor}</p>
             )}
             {questions.length > 0 && (
               <div>
-                <h4 className="mb-1 flex items-center gap-2 font-medium">
+                <h4 className="mb-2 flex items-center gap-2 font-semibold text-foreground">
                   <ClipboardList className="h-4 w-4" /> Ask your doctor
                 </h4>
                 <Bullets items={questions} />
@@ -307,7 +307,8 @@ export default function DiagnosisResults({
             )}
             {specialty && (
               <Button asChild size="sm">
-                <Link href={`/doctor?specialty=${encodeURIComponent(specialtySlug(specialty))}`}>
+                
+                <Link href={`/doctors?specialty=${encodeURIComponent(specialtySlug(specialty))}`}>
                   Find a {specialty}
                 </Link>
               </Button>
@@ -317,8 +318,8 @@ export default function DiagnosisResults({
       )}
 
       {sources.length > 0 && (
-        <div className="space-y-1">
-          <h4 className="text-xs font-medium text-muted-foreground">Sources consulted</h4>
+        <div className="space-y-2 rounded-xl border border-border/70 bg-muted/25 p-3 sm:p-4">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sources consulted</h4>
           <ul className="space-y-1">
             {sources.slice(0, 5).map((s, i) => (
               <li key={`${i}-${s.url}`}>
@@ -326,7 +327,7 @@ export default function DiagnosisResults({
                   href={s.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline"
+                  className="inline-flex min-h-8 items-center gap-1 rounded-md text-xs leading-relaxed text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   {s.title.slice(0, 90)} <ExternalLink className="h-3 w-3" />
                 </a>
@@ -336,11 +337,11 @@ export default function DiagnosisResults({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 border-t pt-3">
-        <p className="text-[11px] text-muted-foreground">
+      <div className="flex flex-col gap-3 border-t border-border/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="max-w-xl text-[11px] leading-relaxed text-muted-foreground">
           Preliminary AI analysis. Not a medical diagnosis or prescription.
         </p>
-        <Button variant="ghost" size="sm" onClick={copy} aria-label="Copy summary for your doctor">
+        <Button variant="outline" size="sm" className="shrink-0 self-start sm:self-auto" onClick={copy} aria-label="Copy summary for your doctor">
           {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}
           {copied ? "Copied" : "Copy"}
         </Button>

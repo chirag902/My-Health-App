@@ -6,16 +6,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "./ui/skeleton";
 import { Sparkles } from "lucide-react";
 import { getMotivationAction } from "@/app/actions";
-import { auth } from "@/lib/firebase"; // ⚠️ VERIFY path
+import { auth } from "@/lib/firebase";
 import { getTodayAndHistory, saveToday } from "@/lib/motivation/store-client";
 import { pickTheme, pickFallback, ThemeId } from "@/lib/motivation/engine";
-
-function dayOfYear(): number {
-  const now = new Date();
-  const start = new Date(Date.UTC(now.getUTCFullYear(), 0, 0));
-  const diff = now.getTime() - start.getTime();
-  return Math.floor(diff / 86400000);
-}
+import { getIndiaDateKey, getIndiaDayOfYear } from "@/lib/date-utils";
 
 export default function DailyMotivation() {
   const [motivation, setMotivation] = useState<string | null>(null);
@@ -42,12 +36,39 @@ export default function DailyMotivation() {
       return;
     }
 
-    const date = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const date = getIndiaDateKey(now);
     const recentThemes = history.slice(0, 3).map((h) => h.theme);
     const recentMessages = history.map((h) => h.message);
-    const theme = pickTheme(dayOfYear(), recentThemes);
+    const theme = pickTheme(getIndiaDayOfYear(now), recentThemes);
 
-    const result = await getMotivationAction({ theme, recentMessages });
+    const currentUser = auth.currentUser;
+
+if (!currentUser) {
+  const message = pickFallback(theme, recentMessages);
+
+  setMotivation(message);
+  setLoading(false);
+
+  await saveToday(
+    {
+      message,
+      theme,
+      date,
+      source: "fallback",
+    },
+    uid
+  );
+
+  return;
+}
+
+const idToken = await currentUser.getIdToken();
+
+const result = await getMotivationAction(
+  { theme, recentMessages },
+  idToken
+);
 
     const message = result.success && result.data
       ? result.data.message
@@ -62,18 +83,32 @@ await saveToday({ message, theme, date, source: result.success && result.data ? 
   }
 
   return (
-    <Card className="bg-primary/80 border-primary text-primary-foreground shadow-lg transition-transform duration-300 hover:scale-105">
-      <CardContent className="p-6">
-        <div className="flex items-center gap-4">
-          <Sparkles className="w-8 h-8 flex-shrink-0" />
-          {loading ? (
-            <div className="space-y-2 w-full">
-              <Skeleton className="h-4 w-3/4 bg-primary-foreground/20" />
-              <Skeleton className="h-4 w-1/2 bg-primary-foreground/20" />
+    <Card className="overflow-hidden border-border/80 shadow-sm">
+      <CardContent className="relative p-5 sm:p-6">
+        <div className="absolute inset-y-0 left-0 w-1 bg-brand-accent" aria-hidden="true" />
+        <div className="flex items-start gap-4 pl-1">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/8 text-brand">
+            <Sparkles className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                A thought for today
+              </p>
+              <span className="h-1 w-1 rounded-full bg-brand-accent" aria-hidden="true" />
+              <span className="text-[11px] text-muted-foreground">Daily perspective</span>
             </div>
-          ) : (
-            <p className="text-lg font-medium">{motivation}</p>
-          )}
+            {loading ? (
+              <div className="space-y-2 py-1" aria-label="Loading today's motivation">
+                <Skeleton className="h-4 w-full max-w-xl" />
+                <Skeleton className="h-4 w-3/4 max-w-md" />
+              </div>
+            ) : (
+              <p className="text-[15px] font-medium leading-7 tracking-[-0.01em] text-card-foreground sm:text-base">
+                {motivation}
+              </p>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>

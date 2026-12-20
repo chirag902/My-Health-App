@@ -1,23 +1,37 @@
-// src/app/api/analyze-document/route.ts
-//
-// Next.js only allows a few named exports from a route file (HTTP methods and route config),
-// so every bit of real logic lives in @/lib/analyze-document-handler where it can be tested.
 
 import { createAnalyzeDocumentHandler } from "@/lib/analyze-document-handler";
 
-const ALLOWED_ORIGIN = "https://my-health-app-drab.vercel.app"; // ⚠️ VERIFY exact production URL, no trailing slash
+const DEFAULT_PRODUCTION_ORIGIN = "https://my-health-app-drab.vercel.app";
+
+const allowedOrigins = new Set(
+  (
+    process.env.ANALYZE_ALLOWED_ORIGINS ||
+    DEFAULT_PRODUCTION_ORIGIN
+  )
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean)
+);
 
 const handler = createAnalyzeDocumentHandler();
 
 export async function POST(req: Request) {
   const origin = req.headers.get("origin");
-  if (origin && origin !== ALLOWED_ORIGIN) {
-    return new Response("Forbidden", { status: 403 });
+
+  // Firebase Studio development previews use a different origin.
+  // Keep the strict allowlist for production deployments.
+  if (
+    process.env.NODE_ENV === "production" &&
+    (!origin || !allowedOrigins.has(origin))
+  ) {
+    return Response.json(
+      { success: false, error: "Forbidden", code: "forbidden" },
+      { status: 403 }
+    );
   }
+
   return handler(req);
 }
 
 export const runtime = "nodejs";
-
-// The handler stops starting new work after 50s (TIME_BUDGET_MS) so it can still answer before this limit.
 export const maxDuration = 60;

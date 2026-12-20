@@ -1,10 +1,10 @@
 "use client";
 
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase"; // ⚠️ VERIFY export names/path
+import { auth, db } from "@/lib/firebase";
 import type { DiagnosisMode, Urgency } from "@/lib/types";
 
-const CONSENT_KEY = "mha.feedbackConsent.v1"; // ⚠️ add to account-deletion localStorage cleanup
+const CONSENT_KEY = "mha.feedbackConsent.v1";
 export type UrgencyRating = "too_low" | "correct" | "too_high";
 
 export const hasFeedbackConsent = (): boolean => {

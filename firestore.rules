@@ -3,37 +3,129 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() {
+      return request.auth != null;
+    }
+
     function isOwner(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function validDateString(value) {
+      return value is string && value.size() <= 40;
+    }
+
+    function validHabit(data, uid) {
+      return data.keys().hasAll(['name','iconType','completions','order','userId'])
+        && data.keys().hasOnly(['name','iconType','completions','order','userId'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.iconType in ['Brain','BookOpen','Bed','Dumbbell','Moon','Footprints','HeartPulse','Smartphone','Salad']
+        && data.completions is list
+        && data.completions.size() <= 3660
+        && data.order is number
+        && data.userId == uid;
+    }
+
+    function validJournal(data, uid) {
+      return data.keys().hasAll(['content','date','userId'])
+        && data.keys().hasOnly(['content','date','userId','updatedAt'])
+        && data.content is string
+        && data.content.size() >= 10
+        && data.content.size() <= 5000
+        && validDateString(data.date)
+        && data.userId == uid
+        && (!('updatedAt' in data) || validDateString(data.updatedAt));
+    }
+
+    function validLabHistory(data, uid) {
+      return data.keys().hasAll(['analysisDate','summary','values','createdAt','userId'])
+        && data.keys().hasOnly(['analysisDate','summary','values','createdAt','userId'])
+        && data.analysisDate is string
+        && data.analysisDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.summary is string
+        && data.summary.size() <= 2000
+        && data.values is list
+        && data.values.size() <= 100
+        && data.createdAt is timestamp
+        && data.userId == uid;
     }
 
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      // The current application does not use a root user document.
+      // Keep access closed until a validated schema is implemented.
+      allow read, write: if false;
 
-      match /habits/{id} {
-        allow read, write: if isOwner(uid);
+      match /habits/{habitId} {
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && validHabit(request.resource.data, uid);
+
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completions'])
+          && request.resource.data.completions is list
+          && request.resource.data.completions.size() <= 3660;
       }
 
-      match /journal/{id} {
-        allow read, write: if isOwner(uid);
+      match /journal/{entryId} {
+        allow read, delete: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && validJournal(request.resource.data, uid);
+
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content', 'updatedAt'])
+          && request.resource.data.content is string
+          && request.resource.data.content.size() >= 10
+          && request.resource.data.content.size() <= 5000
+          && validDateString(request.resource.data.updatedAt)
+          && request.resource.data.userId == uid
+          && request.resource.data.date == resource.data.date;
       }
 
       match /motivation/{date} {
         allow read, delete: if isOwner(uid);
+
         allow create, update: if isOwner(uid)
           && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasAll(['message','theme','date','source','createdAt'])
+          && request.resource.data.keys().hasOnly(['message','theme','date','source','createdAt'])
           && request.resource.data.message is string
-          && request.resource.data.message.size() < 300
-          && request.resource.data.theme is string;
+          && request.resource.data.message.size() >= 10
+          && request.resource.data.message.size() <= 300
+          && request.resource.data.theme is string
+          && request.resource.data.theme.size() <= 40
+          && request.resource.data.date == date
+          && request.resource.data.source in ['ai', 'fallback']
+          && request.resource.data.createdAt is timestamp;
       }
 
       match /diagnosisFeedback/{id} {
         allow read, delete: if isOwner(uid);
+
         allow create: if isOwner(uid)
+          && request.resource.data.keys().hasAll(['mode','urgency','helpful','urgencyRating','createdAt'])
           && request.resource.data.keys().hasOnly(['mode','urgency','helpful','urgencyRating','createdAt'])
-          && request.resource.data.mode in ['quick','detailed']
+          && request.resource.data.mode in ['quick', 'detailed']
           && request.resource.data.urgency in ['emergency','urgent','soon','routine','self-care']
-          && request.resource.data.urgencyRating in ['too_low','correct','too_high'];
+          && request.resource.data.helpful is bool
+          && request.resource.data.urgencyRating in ['too_low','correct','too_high']
+          && request.resource.data.createdAt is timestamp;
+
+        allow update: if false;
+      }
+
+      match /labHistory/{recordId} {
+        // Users can only read or delete their own saved lab history.
+        allow read, delete: if isOwner(uid);
+
+        // Creating a history record requires a valid, owner-bound schema.
+        allow create: if isOwner(uid)
+          && validLabHistory(request.resource.data, uid);
+
+        // Saved history is immutable. Users can delete and re-save instead.
         allow update: if false;
       }
     }

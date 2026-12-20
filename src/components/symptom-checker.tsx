@@ -28,8 +28,10 @@ import { useToast } from "@/hooks/use-toast";
 import { getDiagnosisAction } from "@/app/actions";
 import { cn } from "@/lib/utils";
 import type { AiDiagnosisInput } from "@/lib/types";
+import { auth } from "@/lib/firebase";
 import DiagnosisResults from "./diagnosis-results";
 import { useOnlineStatus } from "@/hooks/use-online-status";
+import { getIndiaDateKey } from "@/lib/date-utils";
 import {
   detectCrisis,
   diagnosisToText,
@@ -93,24 +95,27 @@ function IntakeChips({ onApply, onSkip }: { onApply: (summary: string) => void; 
   const [fever, setFever] = useState<string | null>(null);
 
   const group = (label: string, options: string[], value: string | null, set: (v: string | null) => void) => (
-    <div className="space-y-1">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <div className="flex flex-wrap gap-1.5">
+    <fieldset className="min-w-0 space-y-2">
+      <legend className="text-xs font-semibold tracking-wide text-foreground">{label}</legend>
+      <div className="flex flex-wrap gap-2">
         {options.map((o) => (
           <button
             key={o}
             type="button"
             onClick={() => set(value === o ? null : o)}
+            aria-pressed={value === o}
             className={cn(
-              "rounded-full border px-3 py-1 text-xs",
-              value === o ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:border-primary"
+              "min-h-9 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              value === o
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border bg-card text-muted-foreground hover:border-primary/60 hover:text-foreground"
             )}
           >
             {o}
           </button>
         ))}
       </div>
-    </div>
+    </fieldset>
   );
 
   const apply = () => {
@@ -119,16 +124,19 @@ function IntakeChips({ onApply, onSkip }: { onApply: (summary: string) => void; 
   };
 
   return (
-    <div className="mb-3 space-y-3 rounded-xl border bg-background p-3 text-left">
-      <p className="text-xs text-muted-foreground">Optional — helps give a more specific first answer.</p>
+    <section className="mb-3 space-y-4 rounded-2xl border border-border/80 bg-card p-4 text-left shadow-sm sm:p-5" aria-label="Optional symptom details">
+      <div className="space-y-1">
+        <p className="text-sm font-semibold text-foreground">A little more context</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">Optional details can help make the first response more relevant. Skip anything you are unsure about.</p>
+      </div>
       {group("When did it start?", ["Today", "2–3 days", "1+ week"], onset, setOnset)}
       {group("How severe?", ["Mild", "Moderate", "Severe"], severity, setSeverity)}
       {group("Fever?", ["Yes", "No", "Not sure"], fever, setFever)}
-      <div className="flex gap-2 pt-1">
+      <div className="flex flex-col-reverse gap-2 border-t border-border/70 pt-3 sm:flex-row sm:justify-end">
+        <Button size="sm" variant="ghost" onClick={onSkip}>Skip for now</Button>
         <Button size="sm" onClick={apply}>Continue</Button>
-        <Button size="sm" variant="ghost" onClick={onSkip}>Skip</Button>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -178,11 +186,14 @@ function ProfilePanel({
   const field = "space-y-1 text-left text-xs font-medium";
 
   return (
-    <div className="mx-auto mt-6 max-w-2xl rounded-xl border bg-background p-4 text-left">
-      <p className="mb-3 text-xs text-muted-foreground">
-        Optional. Makes advice specific to you. Stored only on this device and sent with your
-        messages to our AI provider (Groq) to personalise results.
-      </p>
+    <section className="mx-auto mt-5 w-full max-w-2xl rounded-2xl border border-border/80 bg-card p-4 text-left shadow-sm sm:p-5" aria-label="Health profile">
+      <div className="mb-4 space-y-1">
+        <p className="text-sm font-semibold text-foreground">Your health profile</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Optional context for more relevant responses. Stored on this device and sent with your
+          messages to our AI provider (Groq) when you use the companion.
+        </p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={field}>
           Age
@@ -225,11 +236,13 @@ function ProfilePanel({
         )}
       </div>
       {hasProfile(profile) && (
-        <Button variant="ghost" size="sm" className="mt-3" onClick={onClear}>
-          Clear my health profile
-        </Button>
+        <div className="mt-4 border-t border-border/70 pt-3">
+          <Button variant="ghost" size="sm" onClick={onClear}>
+            Clear my health profile
+          </Button>
+        </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -369,7 +382,21 @@ useEffect(() => {
         ...(historyOn ? { recentHistory: historyToLines(getLocalHistory()) } : {}),
       };
 
-      const result = await getDiagnosisAction(payload);
+      const currentUser = auth.currentUser;
+
+if (!currentUser) {
+  return fail(
+    "Please sign in to use the AI diagnosis feature.",
+    "Authentication required"
+  );
+}
+
+const idToken = await currentUser.getIdToken();
+
+const result = await getDiagnosisAction(
+  payload,
+  idToken
+);
 
       if (myId !== requestId.current) return; // chat was reset meanwhile
 
@@ -390,7 +417,7 @@ useEffect(() => {
             data.diagnosis.relatedPhysicalIllnesses[0] ??
             data.diagnosis.mentalHealthConditions[0] ??
             "unspecified";
-          addLocalHistoryEntry({ date: new Date().toISOString().slice(0, 10), urgency: data.diagnosis.urgency, topIssue });
+          addLocalHistoryEntry({ date: getIndiaDateKey(), urgency: data.diagnosis.urgency, topIssue });
         }
       } else {
         return fail("I received an unexpected response. Please try again.", "Unexpected response");
@@ -411,12 +438,14 @@ useEffect(() => {
   /* ---------- views ---------- */
 
   const modeSelect = (
-    <div className="px-2 pt-8 text-center text-muted-foreground">
-      <Bot className="mx-auto mb-4 h-12 w-12" />
-      <p className="text-lg font-medium text-foreground">How would you like to proceed?</p>
-      <p className="mb-8 text-sm">Choose what fits your situation.</p>
+    <div className="mx-auto w-full max-w-3xl px-1 pb-6 pt-5 text-center sm:px-3 sm:pt-8">
+      <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/15 bg-primary/5 text-primary shadow-sm">
+        <Bot className="h-7 w-7" aria-hidden="true" />
+      </div>
+      <p className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">What would you like help with today?</p>
+      <p className="mx-auto mb-7 mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">Share what you are experiencing. Start with a quick overview or take a little more time to explore the details.</p>
 
-      <div className="mx-auto grid max-w-2xl gap-4 md:grid-cols-2">
+      <div className="mx-auto grid max-w-2xl gap-3 text-left md:grid-cols-2">
         {(
           [
             ["quick", Zap, "Quick Solutions", "Fast, focused analysis with minimal questions."],
@@ -427,18 +456,20 @@ useEffect(() => {
             key={mode}
             type="button"
             onClick={() => startChat(mode)}
-            className="rounded-xl border bg-card p-5 text-left transition-all hover:border-primary hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            className="group min-h-32 rounded-2xl border border-border/80 bg-card p-5 text-left shadow-sm transition-colors hover:border-primary/50 hover:bg-primary/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <span className="flex items-center gap-2 font-semibold text-foreground">
-              <Icon className="h-5 w-5 text-primary" />
+            <span className="flex items-center gap-3 font-semibold text-foreground">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
               {title}
             </span>
-            <span className="mt-1 block text-sm">{desc}</span>
+            <span className="mt-3 block text-sm leading-relaxed text-muted-foreground">{desc}</span>
           </button>
         ))}
       </div>
 
-      <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center gap-4 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6 sm:gap-y-3">
+      <div className="mx-auto mt-7 flex max-w-2xl flex-col items-center gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-4 sm:gap-y-2 sm:p-3">
   <Button variant="ghost" size="sm" onClick={() => setShowProfile((v) => !v)} aria-expanded={showProfile}>
     <UserCog className="mr-2 h-4 w-4" />
     {hasProfile(profile) ? "Edit my health profile" : "Personalise with my health profile"}
@@ -470,11 +501,12 @@ useEffect(() => {
           setLang(l.id);
           saveLocale(l.id);
         }}
+        aria-pressed={lang === l.id}
         className={cn(
-          "rounded-full border px-2.5 py-1 text-xs transition-colors",
+          "min-h-8 rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           lang === l.id
-            ? "border-primary bg-primary/10 font-medium text-primary"
-            : "text-muted-foreground hover:border-primary hover:text-foreground"
+            ? "border-primary bg-primary/10 font-semibold text-primary"
+            : "border-transparent text-muted-foreground hover:border-border hover:bg-background hover:text-foreground"
         )}
       >
         {l.label}
@@ -487,11 +519,11 @@ useEffect(() => {
   );
 
   const chat = (
-    <div className="space-y-6" role="log" aria-live="polite" aria-relevant="additions">
+    <div className="mx-auto w-full max-w-3xl space-y-5 sm:space-y-6" role="log" aria-live="polite" aria-relevant="additions">
       {messages.map((m) => (
         <div key={m.id}>
           {m.role === "user" && m.intakeSummary && (
-            <p className="mb-1 pr-11 text-right text-[10px] text-muted-foreground">{m.intakeSummary}</p>
+            <p className="mb-1 pr-11 text-right text-[11px] text-muted-foreground">{m.intakeSummary}</p>
           )}
           <div className={cn("flex items-start gap-3", m.role === "user" ? "justify-end" : "justify-start")}>
             {m.role === "assistant" && (
@@ -503,17 +535,17 @@ useEffect(() => {
             )}
             <div
               className={cn(
-                "rounded-2xl p-3",
-                m.diagnosis ? "w-full max-w-[92%] md:max-w-xl" : "max-w-[85%] md:max-w-md",
+                "min-w-0 rounded-2xl px-4 py-3 shadow-sm",
+                m.diagnosis ? "w-full max-w-full border border-border/70 bg-card sm:p-5" : "max-w-[88%] sm:max-w-[78%] md:max-w-[70%]",
                 m.role === "user"
-                  ? "rounded-br-none bg-primary/90 text-primary-foreground"
-                  : "rounded-bl-none bg-muted"
+                  ? "rounded-br-md bg-primary text-primary-foreground"
+                  : "rounded-bl-md border border-border/70 bg-muted/65 text-foreground"
               )}
             >
               {m.diagnosis ? (
                 <DiagnosisResults diagnosis={m.diagnosis} mode={chatMode ?? "quick"} />
               ) : (
-                <p className="whitespace-pre-wrap text-sm">{m.text}</p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.text}</p>
               )}
             </div>
             {m.role === "user" && (
@@ -534,7 +566,7 @@ useEffect(() => {
               key={ex}
               type="button"
               onClick={() => setInput(ex)}
-              className="rounded-full border px-3 py-1 text-xs text-muted-foreground hover:border-primary hover:text-foreground"
+              className="min-h-9 rounded-full border border-border/80 bg-card px-3.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               {ex}
             </button>
@@ -552,9 +584,9 @@ useEffect(() => {
     <div className="flex items-center gap-2 rounded-2xl rounded-bl-none bg-muted p-3">
       <Loader2 className="h-4 w-4 animate-spin" />
       <p className="text-sm text-muted-foreground">
-        {slow
-          ? "Still working. This is taking longer than usual..."
-          : "Analysing and checking sources..."}
+      {slow
+  ? "Still working. This is taking longer than usual..."
+  : "Analysing your symptoms..."}
       </p>
     </div>
   </div>
@@ -563,9 +595,10 @@ useEffect(() => {
 </div>
 );
   return (
-    <div className="mx-auto flex h-[calc(100dvh-8rem)] min-h-[32rem] max-w-4xl flex-col rounded-xl border bg-card shadow-lg">
-      <div className="flex items-center justify-between border-b p-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
+    <section className="mx-auto flex h-[calc(100dvh-7rem)] min-h-[27rem] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm md:h-[min(48rem,calc(100dvh-9rem))] md:min-h-[32rem]" aria-label="AI Companion">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/80 px-4 py-3 sm:px-5">
+        <div className="min-w-0">
+        <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold tracking-tight sm:text-lg">
           <Bot className="h-6 w-6 text-primary" />
           AI Companion
           {chatMode && (
@@ -575,9 +608,11 @@ useEffect(() => {
             </span>
           )}
         </h2>
-        <Button variant="outline" size="sm" onClick={handleNewChat} disabled={isLoading}>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">A supportive space for general health guidance</p>
+        </div>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={handleNewChat} disabled={isLoading}>
           <PlusCircle className="mr-2 h-4 w-4" />
-          New Chat
+          New chat
         </Button>
       </div>
 
@@ -587,10 +622,10 @@ useEffect(() => {
         </div>
       )}
 
-      <ScrollArea className="flex-1 p-4">{chatMode ? chat : modeSelect}</ScrollArea>
+      <ScrollArea className="min-h-0 flex-1 px-3 py-4 sm:px-5 sm:py-5">{chatMode ? chat : modeSelect}</ScrollArea>
 
       {chatMode && (
-        <div className="border-t p-4">
+        <div className="shrink-0 border-t border-border/80 bg-card px-3 py-3 sm:px-5 sm:py-4">
           {error && (
             <Alert variant="destructive" className="mb-3">
               <AlertTriangle className="h-4 w-4" />
@@ -607,27 +642,27 @@ useEffect(() => {
               onSkip={() => setIntakeDone(true)}
             />
           )}
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-3xl items-center gap-2">
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Describe your symptoms or answer the question..."
-              className="flex-1"
+              className="h-11 min-w-0 flex-1 rounded-xl bg-background"
               disabled={isLoading}
               autoFocus
               maxLength={2000}
               aria-label="Your message"
             />
-            <Button type="submit" size="icon" disabled={isLoading || !input.trim() || !online} aria-label="Send message">
+            <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-xl" disabled={isLoading || !input.trim() || !online} aria-label="Send message">
               {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
             </Button>
           </form>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+          <p className="mx-auto mt-2 max-w-3xl text-center text-[10px] leading-relaxed text-muted-foreground sm:text-[11px]">
             General health information only. Not a substitute for professional medical advice,
             diagnosis, or treatment. In an emergency call 112.
           </p>
         </div>
       )}
-    </div>
+    </section>
   );
 }

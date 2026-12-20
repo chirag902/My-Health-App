@@ -79,14 +79,30 @@ async function incrementInRedis(
     });
     if (!response.ok) throw new Error(`Redis HTTP ${response.status}`);
 
-    const results: unknown = await response.json();
-    const first = Array.isArray(results)
-      ? (results[0] as { result?: unknown; error?: unknown } | undefined)
-      : undefined;
-    if (!first || first.error !== undefined || typeof first.result !== "number") {
-      throw new Error("Unexpected Redis response");
-    }
-    return first.result;
+    const results = await response.json();
+
+const rows = Array.isArray(results)
+  ? results as Array<{
+      result?: unknown;
+      error?: unknown;
+    }>
+  : [];
+
+const increment = rows[0];
+const expiry = rows[1];
+
+if (
+  !increment ||
+  increment.error !== undefined ||
+  typeof increment.result !== "number" ||
+  !expiry ||
+  expiry.error !== undefined ||
+  expiry.result !== 1
+) {
+  throw new Error("Unexpected Redis pipeline response");
+}
+
+return increment.result;
   } catch (error) {
     breaker.set(base, now() + BREAKER_MS);
     throw error;

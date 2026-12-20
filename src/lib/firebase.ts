@@ -1,22 +1,14 @@
 
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+"use client";
 
-// Your web app's Firebase configuration is now sourced from environment variables.
-// See the .env file for configuration.
-// For more information on how to get this, visit:
-// https://firebase.google.com/docs/web/setup#available-libraries
-const firebaseConfig = {
-  apiKey: "AIzaSyDHIeeMnfxHiMeRIYL3MIzWH1BXVuTL1jU",
-  authDomain: "myhealthapp-17gwa.firebaseapp.com",
-  projectId: "myhealthapp-17gwa",
-  storageBucket: "myhealthapp-17gwa.firebasestorage.app",
-  messagingSenderId: "428306892297",
-  appId: "1:428306892297:web:d089eb981d62e24c795ad8"
-};
+// Use the shared Firebase initializer to prevent duplicate configuration
+// and keep initialization consistent across the application.
+import { initializeFirebase } from "@/firebase/config";
 
+// Reuse the shared Firebase app, Auth, and Firestore instances.
+const firebase = initializeFirebase();
 
-export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+// Preserve the existing exports for compatibility with current consumers.
+export const app = firebase.app;
+export const auth = firebase.auth;
+export const db = firebase.firestore;

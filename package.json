@@ -54,7 +54,8 @@
     "tailwindcss-animate": "^1.0.7",
     "tesseract.js": "5.1.1",
     "unpdf": "^1.7.0",
-    "zod": "^3.24.2"
+    "zod": "^3.24.2",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

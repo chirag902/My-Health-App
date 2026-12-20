@@ -39,7 +39,7 @@ const MAX_ENTRY_LENGTH = 5000;
 const PAGE_SIZE = 20;
 const FULL_SEARCH_PAGE_CAP = 25; // hard cap: 25 pages * 20 = 500 entries max per full-history search
 
-const DRAFT_KEY = "mha.journalDraft.new";
+
 
 export default function JournalEditor() {
   const [entry, setEntry] = useState("");
@@ -55,7 +55,7 @@ const [optimisticallyDeletedIds, setOptimisticallyDeletedIds] = useState<Set<str
   const [isUpdating, setIsUpdating] = useState(false);
 
   // Automatically save drafts for new journal entries only.
-useDraft(DRAFT_KEY, entry, setEntry, !editingEntryId);
+
 
   const [searchQuery, setSearchQuery] = useState("");
   // Wait 300ms after the user stops typing before filtering.
@@ -214,7 +214,7 @@ const journalQuery = useMemo<Query<JournalEntry, DocumentData> | null>(() => {
       await addDoc(journalCollection, data);
     
       // Clear the local draft only after Firestore confirms the save.
-      clearDraft(DRAFT_KEY);
+      clearDraft(draftKey);
       setEntry("");
     
       toast({
@@ -352,19 +352,20 @@ const journalQuery = useMemo<Query<JournalEntry, DocumentData> | null>(() => {
   };
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Daily Journal</CardTitle>
+    <div className="mx-auto w-full max-w-4xl space-y-6">
+      <Card className="overflow-hidden border-border/80 shadow-sm">
+        <CardHeader className="border-b border-border/60 bg-muted/20 pb-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Private space</p>
+          <CardTitle className="text-xl tracking-tight">A moment to check in</CardTitle>
           <CardDescription>Write about how you are feeling, your habits, symptoms, or anything else you would like to keep track of.</CardDescription>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="space-y-2 pt-5">
           <Textarea
             value={entry}
             onChange={(event) => setEntry(event.target.value)}
             placeholder="How are you feeling today?"
-            className="min-h-[180px] resize-y"
+            className="min-h-[210px] resize-y rounded-xl border-border/80 bg-background px-4 py-3 text-[15px] leading-7 shadow-none placeholder:text-muted-foreground/75 focus-visible:ring-2"
             maxLength={MAX_ENTRY_LENGTH}
             disabled={isSaving || !user}
             aria-label="Journal entry"
@@ -376,16 +377,18 @@ const journalQuery = useMemo<Query<JournalEntry, DocumentData> | null>(() => {
           </div>
         </CardContent>
 
-        <CardFooter className="flex justify-end">
-          <Button onClick={handleSave} disabled={isSaving || !user || !db || entry.trim().length < MIN_ENTRY_LENGTH}>
+        <CardFooter className="flex items-center justify-between gap-3 border-t border-border/60 pt-4">
+          <span className="text-xs text-muted-foreground">Saved securely to your account.</span>
+          <Button className="min-w-36" onClick={handleSave} disabled={isSaving || !user || !db || entry.trim().length < MIN_ENTRY_LENGTH}>
             {isSaving ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>) : (<><BookCheck className="mr-2 h-4 w-4" />Save Entry</>)}
           </Button>
         </CardFooter>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Journal History</CardTitle>
+      <Card className="overflow-hidden border-border/80 shadow-sm">
+        <CardHeader className="border-b border-border/60 pb-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Your reflections</p>
+          <CardTitle className="text-xl tracking-tight">Journal history</CardTitle>
           <CardDescription>Your saved journal entries appear here.</CardDescription>
 
           {user && combinedEntries.length > 0 && (
@@ -452,7 +455,7 @@ const journalQuery = useMemo<Query<JournalEntry, DocumentData> | null>(() => {
                   const isEditing = editingEntryId === journalEntry.id;
 
                   return (
-                    <div key={journalEntry.id} className="rounded-lg border bg-card p-4">
+                    <div key={journalEntry.id} className="rounded-xl border border-border/70 bg-background/70 p-4 transition-colors duration-150 hover:bg-muted/20 sm:p-5">
                       {isEditing ? (
                         <div className="space-y-3">
                           <Textarea
@@ -482,7 +485,7 @@ const journalQuery = useMemo<Query<JournalEntry, DocumentData> | null>(() => {
                               {formattedDate}
                               {journalEntry.updatedAt && <span className="ml-1.5 italic">(edited)</span>}
                             </p>
-                            <p className="whitespace-pre-wrap break-words text-sm leading-6">{journalEntry.content}</p>
+                            <p className="whitespace-pre-wrap break-words text-[14px] leading-7 text-foreground/90">{journalEntry.content}</p>
                           </div>
                           <div className="flex shrink-0 gap-1">
                             <Button
