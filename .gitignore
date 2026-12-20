@@ -82,3 +82,4 @@ PATCH-README.md
 README.txt
 *.tar.gz
 *.patch
+*.zip
