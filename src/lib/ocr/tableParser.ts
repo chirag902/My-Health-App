@@ -721,6 +721,50 @@ function analyzeRest(rest: string): RowAnalysis {
   };
 }
 
+
+/**
+ * Detects a potentially corrupted numeric result whose magnitude is
+ * disproportionately large or small relative to a single two-sided
+ * reference interval.
+ *
+ * This is a verification heuristic, NOT a correction algorithm.
+ * It never changes the extracted value.
+ */
+function isMagnitudeSuspicious(
+  value: string,
+  ranges: RefRange[]
+): boolean {
+  if (ranges.length !== 1) return false;
+
+  const range = ranges[0];
+
+  if (range.kind !== "between") return false;
+
+  const numeric = toNumber(value);
+
+  if (!Number.isFinite(numeric)) return false;
+
+  // Reject unusable or non-positive intervals for this heuristic.
+  if (
+    range.low <= 0 ||
+    range.high <= 0 ||
+    range.low > range.high
+  ) {
+    return false;
+  }
+
+  // An extracted value far beyond the reference interval may
+  // represent a missing decimal point or a digit recognition error.
+  const upperMagnitudeLimit = range.high * 10;
+  const lowerMagnitudeLimit = range.low / 10;
+
+  return (
+    numeric > upperMagnitudeLimit ||
+    numeric < lowerMagnitudeLimit
+  );
+}
+
+
 // ============================================================
 // FLAG + CONFIDENCE
 // ============================================================
@@ -864,21 +908,42 @@ function buildMetric(
     ? analysis.ranges.map((range) => range.text).join(" / ")
     : NOT_SPECIFIED;
 
+  const decimalSuspicious = isMagnitudeSuspicious(
+    analysis.value,
+    analysis.ranges
+  );
+
+  const baseConfidence = computeConfidence({
+    hasUnit,
+    hasRange,
+    cleanRow: context.cleanRow,
+    reconstructed: context.reconstructed,
+    multipleRanges: analysis.ranges.length > 1,
+    qualified: analysis.hasQualifier,
+  });
+
+  const finalConfidence = decimalSuspicious
+    ? Math.min(0.5, baseConfidence)
+    : baseConfidence;
+
   return {
     metric: canonical,
     value: analysis.value,
     unit: analysis.unit,
     range: referenceRange,
     referenceRange,
-    flag: computeFlag(analysis.value, analysis.ranges, analysis.hasQualifier),
-    confidence: computeConfidence({
-      hasUnit,
-      hasRange,
-      cleanRow: context.cleanRow,
-      reconstructed: context.reconstructed,
-      multipleRanges: analysis.ranges.length > 1,
-      qualified: analysis.hasQualifier,
-    }),
+
+    // Do not make an abnormal classification when the value's
+    // magnitude is suspicious. The value itself remains unchanged.
+    flag: decimalSuspicious
+      ? "N/A"
+      : computeFlag(
+          analysis.value,
+          analysis.ranges,
+          analysis.hasQualifier
+        ),
+
+    confidence: finalConfidence,
   };
 }
 

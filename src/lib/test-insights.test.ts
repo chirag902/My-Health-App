@@ -253,23 +253,55 @@ describe("test insights", () => {
     expect(getCachedTestInsight(key, 1_000 + 24 * 60 * 60 * 1_000 + 1)).toBeNull();
   });
 
-  it("accepts approved medical source subdomains but rejects lookalikes and unsafe URLs", () => {
+  it("includes the supplementary medical sources in the approved allowlist", () => {
     expect(TEST_INSIGHT_ALLOWED_DOMAINS).toContain("arupconsult.com");
+    expect(TEST_INSIGHT_ALLOWED_DOMAINS).toContain("healthline.com");
+    expect(TEST_INSIGHT_ALLOWED_DOMAINS).toContain("webmd.com");
+    expect(TEST_INSIGHT_ALLOWED_DOMAINS).toContain("verywellhealth.com");
+    expect(TEST_INSIGHT_ALLOWED_DOMAINS).toContain("medicalnewstoday.com");
+  });
+
+  it("accepts approved HTTPS sources and legitimate approved subdomains", () => {
+    expect(isSafeTestInsightSource({
+      title: "RBC test information",
+      url: "https://www.healthline.com/health/rbc-count",
+    })).toBe(true);
+
+    expect(isSafeTestInsightSource({
+      title: "Medical reference",
+      url: "https://www.ncbi.nlm.nih.gov/",
+    })).toBe(true);
+
     expect(isSafeTestInsightSource({
       title: "Clinical reference",
       url: "https://www.mayoclinic.org/example",
     })).toBe(true);
+  });
+
+  it("rejects lookalike domains, credential URLs, and insecure HTTP sources", () => {
     expect(isSafeTestInsightSource({
       title: "Lookalike",
       url: "https://mayoclinic.org.attacker.example/page",
     })).toBe(false);
+
+    expect(isSafeTestInsightSource({
+      title: "Healthline lookalike",
+      url: "https://healthline.com.fake-site.example/article",
+    })).toBe(false);
+
     expect(isSafeTestInsightSource({
       title: "Credential URL",
       url: "https://user:pass@medlineplus.gov/example",
     })).toBe(false);
+
     expect(isSafeTestInsightSource({
       title: "Insecure",
       url: "http://medlineplus.gov/example",
+    })).toBe(false);
+
+    expect(isSafeTestInsightSource({
+      title: "Insecure supplementary source",
+      url: "http://healthline.com/article",
     })).toBe(false);
   });
 
@@ -283,5 +315,19 @@ describe("test insights", () => {
     expect(result).toEqual([
       { title: "MedlinePlus", url: "https://medlineplus.gov/example" },
     ]);
+  });
+
+  it("never returns more than five approved sources", () => {
+    const sources = normalizeTestInsightSources([
+      { title: "Source 1", url: "https://medlineplus.gov/" },
+      { title: "Source 2", url: "https://www.mayoclinic.org/" },
+      { title: "Source 3", url: "https://www.healthline.com/" },
+      { title: "Source 4", url: "https://www.webmd.com/" },
+      { title: "Source 5", url: "https://www.verywellhealth.com/" },
+      { title: "Source 6", url: "https://www.medicalnewstoday.com/" },
+    ]);
+
+    expect(sources).toHaveLength(5);
+    expect(sources.every((source) => isSafeTestInsightSource(source))).toBe(true);
   });
 });
